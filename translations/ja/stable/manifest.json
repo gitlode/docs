@@ -6,6 +6,20 @@
       "sourcePath": "packages/gitlode/docs/profiling.md",
       "sourceSha256": "9faaccb116a7fd5136214404f2dced2dda92aa92c18af86d3bd99a31a55495a3",
       "translationPath": "translations/ja/stable/packages/gitlode/docs/profiling.md"
+    },
+    {
+      "edition": "stable",
+      "locale": "ja",
+      "sourcePath": "packages/gitlode/docs/design/README.md",
+      "sourceSha256": "8b40593c5257a32b1b935569d5a8cc0ec653563a3b590fa323d53c7e286bc417",
+      "translationPath": "translations/ja/stable/packages/gitlode/docs/design/README.md"
+    },
+    {
+      "edition": "stable",
+      "locale": "ja",
+      "sourcePath": "packages/gitlode/docs/design/configuration.md",
+      "sourceSha256": "3c2dd5887e3a80370b9967e9d885882ac887b8f10b852d788df6b490669529eb",
+      "translationPath": "translations/ja/stable/packages/gitlode/docs/design/configuration.md"
     }
   ]
 }
