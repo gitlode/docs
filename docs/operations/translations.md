@@ -14,6 +14,36 @@ An edition transfer can reuse a translation already accepted this way. The check
 determines whether the destination displays the source-change notice. A human reviews
 subsequent edits when incorporating the revised wording.
 
+## Request an AI-assisted translation
+
+Ask the agent to follow the [agent translation instructions](../agents/translation.md) and give
+it an edition ID and a scope. Specify one or more canonical paths, ask for untranslated documents,
+or ask it to check all published documents for missing translations and English source changes.
+The agent groups related documents into PRs based on what a reviewer can check together.
+
+For Codex Cloud, choose the `gitlode/docs` repository and a base branch that contains the agent
+instructions. Use the [project's development environment](../contributing/development.md#environment-and-commands)
+and confirm the Cloud environment can install dependencies, acquire the pinned upstream sources,
+and create a topic branch and PR.
+
+For example, use this request from `main` to try the workflow with one document:
+
+```text
+Follow docs/agents/translation.md. Add the Japanese translation of
+packages/plugin-file-type/README.md for the next edition. Commit the translation
+and its manifest record on a topic branch and open a PR against main for review.
+```
+
+Use the PR's pinned English links to review the Japanese against the original. Check any
+exceptions or questions noted by the agent and confirm the validation results. Ask for any
+corrections on the same PR, then record the decision for the final diff and merge the accepted
+change. If the pin moves during review, compare the affected English file hashes at the new pin
+and recheck any originals that changed. Publish using the
+[GitHub Pages procedure](deployment.md#prepare-then-publish).
+
+Use feedback from reviews to refine the agent instructions when a terminology or style decision
+recurs.
+
 ## Transfer between editions
 
 Use a transfer when preparing a complete replacement for an edition, such as a new stable release.
@@ -55,9 +85,10 @@ Earlier revisions of the edition's translations are available in Git history.
    path. Set `sourceSha256` to the hash of the English text actually checked. A Japanese-only
    correction against the same original keeps the existing hash.
 4. When the original changes, compare its previous and current texts and check the affected
-   passages. Update the checked hash after review, even when the existing Japanese remains accurate.
-   Until then the site displays the translation with a source-change notice. An unchanged
-   file remains current across a commit change.
+   passages. Include the new checked hash in the proposed change, even when the existing
+   Japanese remains accurate. Incorporate it into the publication branch after human review.
+   The site displays a source-change notice while the old hash is in use. An unchanged file
+   remains current across a commit change.
 5. Build the site and verify the Japanese route, language switch, links and examples using the
    [edition verification procedure](editions.md). A missing record produces the English fallback
    with a Japanese notice. A record pointing to a missing file fails validation.

@@ -3,6 +3,8 @@
 Read [the documentation guide](docs/README.md), [architecture](docs/design/architecture.md), and
 [development workflow](docs/contributing/development.md) before changing implementation.
 
+For Japanese translation tasks, follow the [agent translation instructions](docs/agents/translation.md).
+
 - Write durable documentation, LLM-oriented documents, and code comments in English.
 - Prefer TypeScript where the framework provides useful type support, including Vue SFC scripts.
   Include migrated code in type checks; do not force TypeScript where usable type information is absent.
