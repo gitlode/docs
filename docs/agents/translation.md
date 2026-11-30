@@ -32,26 +32,33 @@ repository's tooling for setup and validation.
   context. Follow the original spelling for retained terms and use consistent terminology across
   related documents. Use an ASCII space between Japanese text and adjacent English words or
   phrases, as in `プログラムは API の一覧を取得します。`.
+- Preserve every Markdown heading as written in the pinned English source, including its
+  level, text and inline formatting, to keep section anchors aligned across languages.
 - Preserve commands, flags, identifiers, configuration values, file paths, code and example
-  output. Translate headings and link labels while preserving the intended link destinations.
+  output. Translate link labels in the body while preserving the intended link destinations.
   Relative links resolve from the canonical English document's directory.
-- Raise ambiguous wording and suspected source errors in the PR with the relevant original
-  passage. Ask the reviewer to decide how to handle any clarification that would add
-  information to the translation.
+- Translate suspected source defects as written. You may flag them in the PR description.
+  Follow the [source defect guidance](../operations/translations.md#handle-defects-in-the-original)
+  for separate upstream corrections and exceptions involving serious consequences for readers.
 
 ## Submit the change for review
 
-1. Add or edit the Markdown and its record under `translations/ja/<edition>/`. Use the SHA-256 of
-   the English blob you checked for `sourceSha256`. Keep the existing hash for a Japanese-only
-   correction against the same English source. Follow the
+1. Store the Markdown at `translations/ja/<edition>/<sourcePath>`, mirroring the original
+   directory structure and filename. Set `translationPath` in the edition's manifest to that
+   repository-relative path. When revising a translation stored elsewhere, move it and update
+   its record together. Use the SHA-256 of the English blob you checked for `sourceSha256`. Keep
+   the existing hash for a Japanese-only correction against the same English source. Follow the
    [source review procedure](../operations/translations.md#add-or-correct-a-translation) when the
    English changes.
 2. Run `npm run format:write`, then `npm run check`. Use the
    [edition verification procedure](../operations/editions.md) for the rendered Japanese route
-   and links. Follow the [verification process lifecycle](../contributing/development.md#verification-process-lifecycle)
+   and links. Check that both locales use the same anchors for corresponding sections. Follow
+   the [verification process lifecycle](../contributing/development.md#verification-process-lifecycle)
    for any processes you start.
 3. Commit on a topic branch and open a PR against `main`. Include the edition, canonical paths,
    commit-pinned English links, sentence boundary exceptions and translation decisions that need
    human attention. Report the checks and outcomes, including checks pending in CI.
-4. Apply requested changes to the same PR. The human reviewer checks the final diff and decides
-   whether to merge. A human runs the GitHub Pages publication procedure.
+4. Apply requested changes to the existing PR branch. For a translation PR created in Codex
+   Cloud, handle review follow-ups in the Cloud chat and explain the reasons for the changes in
+   the follow-up commit message. The human reviewer checks the final diff and decides whether
+   to merge. A human runs the GitHub Pages publication procedure.

@@ -95,7 +95,12 @@ Each edition has one Japanese translation manifest at `translations/ja/<edition>
 
 [Translation transfer](../../src/publishing/translation-transfer.ts) prepares a complete replacement in `.generated/`, then installs it as the destination edition's translation directory. A shared lock keeps concurrent transfers from reading or changing the same edition during replacement. If installation fails, it attempts to restore the previous directory. Every copy carries the original checked hash. See [translation operations](../operations/translations.md#transfer-between-editions).
 
-Language switching targets the same document in the other locale. Heading IDs can differ across translations. The VitePress default theme's `nav` menu lists the configured editions for the current locale. Edition links use `target="_self"` for a full navigation to the selected edition's home because each edition has its own built client. VitePress adds the current edition base to sibling links, and the browser resolves their parent path segment on the same host. Each edition also has separate locale search indexes. An English fallback body is searchable in the Japanese index at its Japanese URL.
+Language switching targets the same document in the other locale. The
+[translation procedure](../operations/translations.md#add-or-correct-a-translation) preserves
+source headings in new and revised translations for matching section anchors. Earlier
+translations can have localized heading IDs.
+
+The VitePress default theme's `nav` menu lists the configured editions for the current locale. Edition links use `target="_self"` for a full navigation to the selected edition's home because each edition has its own built client. VitePress adds the current edition base to sibling links, and the browser resolves their parent path segment on the same host. Each edition also has separate locale search indexes. An English fallback body is searchable in the Japanese index at its Japanese URL.
 
 ## Trust boundaries
 
