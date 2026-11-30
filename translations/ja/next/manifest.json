@@ -6,6 +6,13 @@
       "sourcePath": "packages/gitlode/docs/profiling.md",
       "sourceSha256": "9faaccb116a7fd5136214404f2dced2dda92aa92c18af86d3bd99a31a55495a3",
       "translationPath": "translations/ja/next/profiling.md"
+    },
+    {
+      "edition": "next",
+      "locale": "ja",
+      "sourcePath": "packages/plugin-file-type/README.md",
+      "sourceSha256": "fbd39e7e496e507a5aa4774e4bc7a69afdb7a13ab9fd40cf125363ac974847df",
+      "translationPath": "translations/ja/next/packages/plugin-file-type/README.md"
     }
   ]
 }
