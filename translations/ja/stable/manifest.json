@@ -6,6 +6,27 @@
       "sourcePath": "packages/gitlode/docs/profiling.md",
       "sourceSha256": "9faaccb116a7fd5136214404f2dced2dda92aa92c18af86d3bd99a31a55495a3",
       "translationPath": "translations/ja/stable/packages/gitlode/docs/profiling.md"
+    },
+    {
+      "edition": "stable",
+      "locale": "ja",
+      "sourcePath": "packages/gitlode/docs/contributing/README.md",
+      "sourceSha256": "915622cf08bbcf7eb1af602d9b48d6c5068e16a441a80197f8938d5e94356d51",
+      "translationPath": "translations/ja/stable/packages/gitlode/docs/contributing/README.md"
+    },
+    {
+      "edition": "stable",
+      "locale": "ja",
+      "sourcePath": "packages/gitlode/docs/contributing/build-test-release.md",
+      "sourceSha256": "b21aba1f4b5beb175ae0b1898801dc3ff43bbaa787584bfda9876db7ae7fb0a4",
+      "translationPath": "translations/ja/stable/packages/gitlode/docs/contributing/build-test-release.md"
+    },
+    {
+      "edition": "stable",
+      "locale": "ja",
+      "sourcePath": "packages/gitlode/docs/contributing/lint-policy.md",
+      "sourceSha256": "06b3cd4added5890881f495f4fb8e1817d5caf92e7e83771117628c70e4cfc54",
+      "translationPath": "translations/ja/stable/packages/gitlode/docs/contributing/lint-policy.md"
     }
   ]
 }
