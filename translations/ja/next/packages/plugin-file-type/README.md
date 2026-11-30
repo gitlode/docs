@@ -2,17 +2,17 @@
 
 ファイル種別を分類するための gitlode 公式プラグインパッケージです。
 
-このプラグインは、ファイルパスから得られるファイル種別の情報を gitlode のファイルごとのレコードに追加します。`--per-file` と併用することを想定しています。コミット単位の出力には、このプラグインが分類に使うファイルパスの情報が含まれません。
+このプラグインは、ファイルパスから得られるファイル種別の情報を gitlode のファイルごとのレコードに追加します。コミット単位の出力にはこのプラグインが分類に使うファイルパスの情報が含まれないため、`--per-file` と併用することを想定しています。
 
 このプラグインの対象は、ファイルパスのシグネチャに基づいて機械的に判定できるファイル種別に限られます。ソースとテストの区別、アーキテクチャ上のドメイン、所有者など、解釈を要する事項は分類しません。
 
-## インストール
+## Installation
 
 ```bash
 npm install -g @gitlode/plugin-file-type
 ```
 
-## 使い方
+## Usage
 
 `--config` で gitlode を設定します。
 
@@ -45,7 +45,7 @@ gitlode -r main --per-file --config ./gitlode.config.json ./my-repo
 }
 ```
 
-## 設定
+## Configuration
 
 デフォルトで適用されるプラグイン設定です。
 
@@ -71,7 +71,7 @@ gitlode -r main --per-file --config ./gitlode.config.json ./my-repo
 - `ruleSets` に重複する値がある場合は無効です。
 - マッピングに不正なシグネチャを指定すると無効になります。
 
-### マッピングキーの構文
+### Mapping Key Syntax
 
 `mappings` は、サフィックスとベース名の照合に同じオブジェクトを使います。
 
@@ -94,7 +94,7 @@ gitlode -r main --per-file --config ./gitlode.config.json ./my-repo
 }
 ```
 
-### 照合ルール
+### Matching Semantics
 
 照合の優先順位は以下のとおりです。
 
@@ -111,9 +111,9 @@ gitlode -r main --per-file --config ./gitlode.config.json ./my-repo
 - 複数のサフィックスに一致する場合は、最も長いサフィックスが優先されます。
 - ファイルの削除は、追加や変更と同じルールで分類されます。
 
-### 組み込みルールセット
+### Built-In Rule Set
 
-V1 は組み込みルールセットとして `common` を提供します。
+V1 が提供する組み込みルールセットは、`common` の 1 種類です。
 
 `common` は、広く使われている言語、形式、アーカイブ、リポジトリ内のファイル名のマッピングをまとめた実用的なルールセットです。マッピングの全一覧は `src/rule-sets.ts` にあり、ソース内のコメントで保守用のカテゴリごとに区分されています。
 
@@ -126,12 +126,12 @@ V1 は組み込みルールセットとして `common` を提供します。
 
 複数の種別に該当しやすいシグネチャは V1 では意図的に省いており、必要に応じて後から追加できます。
 
-### 種別が不明な場合の処理
+### Unknown Handling
 
 - `unknownPolicy: "emit"`（デフォルト）は `{ "name": "Unknown" }` を出力します。
 - `unknownPolicy: "skip"` ではプラグインが `skip` を返すため、gitlode はこの名前空間に `null` を出力します。
 
-### デバッグ出力
+### Debug Output
 
 `debug: true` の場合、プラグインは `_debug` メタデータを追加します。
 
@@ -151,11 +151,11 @@ V1 は組み込みルールセットとして `common` を提供します。
 - `plugin-config`: ユーザー定義のマッピングに一致
 - `unknown`: 種別不明
 
-### コミットの fact
+### Commit Facts
 
 コミットの fact（`fact.type === "commit"`）に対して、プラグインは常に `skip` を返します。
 
-## 互換性
+## Compatibility
 
 このパッケージは以下の依存関係を宣言しています。
 
@@ -167,10 +167,10 @@ V1 は組み込みルールセットとして `common` を提供します。
 
 実行中の gitlode のバージョンがこの範囲を満たさない場合、gitlode は警告を出して処理を続行します。
 
-## ライセンス
+## License
 
 [MIT](LICENSE)
 
-## 変更履歴
+## Changelog
 
 [変更履歴](CHANGELOG.md)
