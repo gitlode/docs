@@ -53,5 +53,7 @@ repository's tooling for setup and validation.
 3. Commit on a topic branch and open a PR against `main`. Include the edition, canonical paths,
    commit-pinned English links, sentence boundary exceptions and translation decisions that need
    human attention. Report the checks and outcomes, including checks pending in CI.
-4. Apply requested changes to the same PR. The human reviewer checks the final diff and decides
-   whether to merge. A human runs the GitHub Pages publication procedure.
+4. Apply requested changes to the existing PR branch. For a translation PR created in Codex
+   Cloud, handle review follow-ups in the Cloud chat and explain the reasons for the changes in
+   the follow-up commit message. The human reviewer checks the final diff and decides whether
+   to merge. A human runs the GitHub Pages publication procedure.

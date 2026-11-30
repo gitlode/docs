@@ -7,8 +7,8 @@ is the reference for that edition. A release can ship with missing translations.
 
 When incorporating a new or revised translation, a human checks it against the English
 original and decides whether readers should see it. Keep the draft in the proposed change
-until that decision. Record the decision in the change that brings the translation into
-the publication branch, such as its pull request.
+until that decision. For a human-authored translation, give review feedback and record the
+decision on the PR.
 
 An edition transfer can reuse a translation already accepted this way. The checked hash
 determines whether the destination displays the source-change notice. A human reviews
@@ -35,10 +35,13 @@ and its manifest record on a topic branch and open a PR against main for review.
 ```
 
 Use the PR's pinned English links to review the Japanese against the original. Check any
-exceptions or questions noted by the agent and confirm the validation results. Ask for any
-corrections on the same PR, then record the decision for the final diff and merge the accepted
-change. If the pin moves during review, compare the affected English file hashes at the new pin
-and recheck any originals that changed. Publish using the
+exceptions or questions noted by the agent and confirm the validation results. For a PR created
+in Codex Cloud, send correction requests in the original Cloud chat. Codex applies the changes
+to the existing PR branch and records the reasons in the follow-up commit message. Review the
+final diff and merge the accepted change. The merge records the human review decision.
+
+If the pin moves during review, compare the affected English file hashes at the new pin and
+recheck any originals that changed. Publish using the
 [GitHub Pages procedure](deployment.md#prepare-then-publish).
 
 Use feedback from reviews to refine the agent instructions when a terminology or style decision
