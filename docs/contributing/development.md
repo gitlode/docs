@@ -210,10 +210,10 @@ No environment secrets, deployment keys, or privileged GitHub credentials are ne
 ## Translation maintenance
 
 Add owned plain Markdown and its record using the [edition-specific translation workflow](../operations/translations.md).
-Record the canonical file SHA-256 from staging, not the repository
-commit. Relative links use the canonical document directory. Review translation and source changes
-before updating that hash. A human decides whether to publish the wording when incorporating
-a translation change. Stable translations may be added and improved after release. Follow the
+Record the SHA-256 of the canonical English file from staging. Relative links use the canonical
+document directory. Compare the translation and source before proposing a new hash in the PR.
+A human reviews the final diff and decides whether to incorporate the translation change.
+Stable translations may be added and improved after release. Follow the
 [stable release policy](../operations/editions.md#stable-release-policy).
 
 ## VitePress upgrades
