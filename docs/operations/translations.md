@@ -105,6 +105,17 @@ edition's translations are available in Git history.
 
 Stable corrections and additions follow the [stable release policy](editions.md#stable-release-policy).
 
+## Handle defects in the original
+
+Translate the pinned English faithfully, including passages with suspected errors or omissions.
+You may describe a source defect in the translation PR description and link to the affected
+passage in the pinned original. Corrections to the English belong in a separate upstream change.
+
+If following a defective instruction could have serious consequences, describe the risk in
+the PR description and ask the human reviewer to decide how to handle the affected translation
+before it is merged. Possible responses include adding an explicit warning for readers or
+deferring the translation until the edition uses a corrected source.
+
 ## Apply a correction across editions
 
 When reviewing a correction to a released translation, check whether the other edition needs it.

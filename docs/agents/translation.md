@@ -37,9 +37,9 @@ repository's tooling for setup and validation.
 - Preserve commands, flags, identifiers, configuration values, file paths, code and example
   output. Translate link labels in the body while preserving the intended link destinations.
   Relative links resolve from the canonical English document's directory.
-- Raise ambiguous wording and suspected source errors in the PR with the relevant original
-  passage. Ask the reviewer to decide how to handle any clarification that would add
-  information to the translation.
+- Translate suspected source defects as written. You may flag them in the PR description.
+  Follow the [source defect guidance](../operations/translations.md#handle-defects-in-the-original)
+  for separate upstream corrections and exceptions involving serious consequences for readers.
 
 ## Submit the change for review
 
