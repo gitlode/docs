@@ -27,6 +27,41 @@
       "sourcePath": "packages/gitlode/docs/contributing/lint-policy.md",
       "sourceSha256": "06b3cd4added5890881f495f4fb8e1817d5caf92e7e83771117628c70e4cfc54",
       "translationPath": "translations/ja/stable/packages/gitlode/docs/contributing/lint-policy.md"
+    },
+    {
+      "edition": "stable",
+      "locale": "ja",
+      "sourcePath": "packages/plugin-assay-metrics/README.md",
+      "sourceSha256": "6efc7c6295101ec87e87bd140f2681a56e17cabfcf0d44811978677b2b5102b2",
+      "translationPath": "translations/ja/stable/packages/plugin-assay-metrics/README.md"
+    },
+    {
+      "edition": "stable",
+      "locale": "ja",
+      "sourcePath": "packages/plugin-conventional-commits/README.md",
+      "sourceSha256": "1d39dcf597eb28c59ade52d136c82838d60047be6ba67c51b9b102799f411524",
+      "translationPath": "translations/ja/stable/packages/plugin-conventional-commits/README.md"
+    },
+    {
+      "edition": "stable",
+      "locale": "ja",
+      "sourcePath": "packages/plugin-custom-field/README.md",
+      "sourceSha256": "31a2475fc8df485819eb97718dc1a8cffdf8f7a3a0b7dd52cc98e0b6d584f094",
+      "translationPath": "translations/ja/stable/packages/plugin-custom-field/README.md"
+    },
+    }
+      "edition": "stable",
+      "locale": "ja",
+      "sourcePath": "packages/plugin-file-type/README.md",
+      "sourceSha256": "fbd39e7e496e507a5aa4774e4bc7a69afdb7a13ab9fd40cf125363ac974847df",
+      "translationPath": "translations/ja/stable/packages/plugin-file-type/README.md"
+    },
+    {
+      "edition": "stable",
+      "locale": "ja",
+      "sourcePath": "packages/plugin-identity-profile/README.md",
+      "sourceSha256": "d54b23bdd2283d1dbd2a3bbc48a0639df2197621e4ab6c2befd0f0aca974e02f",
+      "translationPath": "translations/ja/stable/packages/plugin-identity-profile/README.md"
     }
   ]
 }
