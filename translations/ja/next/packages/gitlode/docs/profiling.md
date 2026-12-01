@@ -1,3 +1,7 @@
+---
+sourceSha256: "9faaccb116a7fd5136214404f2dced2dda92aa92c18af86d3bd99a31a55495a3"
+---
+
 # gitlode プロファイリングガイド
 
 `--profile` を指定すると、ワーカーの実行に対してローカルのOpenTelemetry収集セッションが1つ有効になります。

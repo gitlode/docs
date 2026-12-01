@@ -1,3 +1,7 @@
+---
+sourceSha256: "06b3cd4added5890881f495f4fb8e1817d5caf92e7e83771117628c70e4cfc54"
+---
+
 # Lint Rule Adoption Policy
 
 ## Purpose & Scope

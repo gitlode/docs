@@ -12,7 +12,7 @@ import fs, {
 } from "node:fs";
 import type { PathLike } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import test from "node:test";
 
 import { prepareContent } from "../src/publishing/content.ts";
@@ -29,7 +29,7 @@ import {
 } from "../src/publishing/pipeline.ts";
 import type { Sources } from "../src/publishing/pipeline.ts";
 import { transferTranslations } from "../src/publishing/translation-transfer.ts";
-import { loadTranslation, readTranslationManifest } from "../src/publishing/translations.ts";
+import { loadTranslation, serializeTranslation } from "../src/publishing/translations.ts";
 
 const scratch = safeDirectory(resolve("."), ".generated/tests");
 const file = "packages/gitlode/docs/usage.md";
@@ -74,18 +74,12 @@ function fixture() {
 
 function transferFixture() {
   const state = fixture();
-  const next = safeDirectory(state.root, "translations/ja/next");
-  const nextManifest = join(next, "manifest.json");
-  const candidate = {
-    edition: "next",
-    locale: "ja",
-    sourcePath: file,
-    translationPath: "translations/ja/next/usage.md",
-    sourceSha256: "a".repeat(64),
-  };
-  writeFileSync(nextManifest, JSON.stringify({ translations: [candidate] }));
-  writeFileSync(join(state.root, candidate.translationPath), "# Japanese");
-  return { ...state, candidate, nextManifest };
+  const relativePath = "translations/ja/next/" + file;
+  safeDirectory(state.root, dirname(relativePath));
+  const nextPath = join(state.root, relativePath);
+  const checkedHash = "a".repeat(64);
+  writeFileSync(nextPath, serializeTranslation("# Japanese", checkedHash));
+  return { ...state, nextPath, checkedHash };
 }
 
 test("paths reject traversal, Windows special paths, absolute paths and alternate streams", () => {
@@ -150,9 +144,14 @@ test("next selection and navigation edits leave stable documents, links and side
   ]);
   const commit = resolveCommit(repository, "HEAD");
   for (const source of Object.values(sources.editions)) source.commit = commit;
+  const guideTranslation = "translations/ja/next/" + guide;
+  safeDirectory(root, dirname(guideTranslation));
   writeFileSync(
-    join(safeDirectory(root, "translations/ja/next"), "manifest.json"),
-    JSON.stringify({ translations: [] }),
+    join(root, guideTranslation),
+    serializeTranslation(
+      "# Profiling\n\n日本語の例です。\n",
+      readDocument(repository, commit, guide).sha256,
+    ),
   );
   function content(id: string) {
     const { pages, navigation } = prepareContent(root, id, "/", { staging: stage(root, sources) });
@@ -160,6 +159,7 @@ test("next selection and navigation edits leave stable documents, links and side
   }
   transferTranslations(root, "next", "stable", sources);
   const stable = content("stable");
+  assert.ok(stable.pages.every((page) => page.sourcePath === file));
   writeFileSync(
     join(root, "config/next/publication.json"),
     JSON.stringify({ files: [file, guide] }),
@@ -169,6 +169,10 @@ test("next selection and navigation edits leave stable documents, links and side
     JSON.stringify({ groups: [{ label: "Next only", files: [guide, file] }] }),
   );
   const next = content("next");
+  assert.equal(
+    next.pages.find((page) => page.sourcePath === guide && page.locale === "ja")?.status,
+    "current",
+  );
   assert.equal(next.navigation[0].pages[0].route, "profiling/");
   assert.ok(next.pages[0].markdown.includes("/en/profiling/"));
   assert.ok(stable.pages[0].markdown.includes("github.com/gitlode/gitlode/blob/"));
@@ -176,53 +180,46 @@ test("next selection and navigation edits leave stable documents, links and side
 });
 
 test("transfer replaces destination translations, removes unused files, and preserves checked hashes", () => {
-  const { root, sources, repository, commit, candidate } = transferFixture();
+  const { root, sources, repository, commit, nextPath, checkedHash } = transferFixture();
   const hash = readDocument(repository, commit, file).sha256;
   const result = { from: "next", to: "stable", copied: 1, review: 1, missing: 0 };
   assert.deepEqual(transferTranslations(root, "next", "stable", sources), result);
-  const records = readTranslationManifest(root, "stable");
-  const received = loadTranslation(root, file, hash, records);
+  const received = loadTranslation(root, "stable", file, hash);
   assert.equal(received.status, "source-changed");
-  assert.equal(received.sourceSha256, candidate.sourceSha256);
+  assert.equal(received.sourceSha256, checkedHash);
+  const original = serializeTranslation("# Japanese", checkedHash);
+  const correction = serializeTranslation("# Stable correction", checkedHash);
   const stableCopy = join(root, received.translationPath);
   const obsolete = join(safeDirectory(root, "translations/ja/stable/obsolete"), "draft.md");
   writeFileSync(obsolete, "# No longer referenced");
-  writeFileSync(stableCopy, "# Stable correction");
+  writeFileSync(stableCopy, correction);
   for (let attempt = 0; attempt < 2; attempt++) {
     assert.deepEqual(transferTranslations(root, "next", "stable", sources), result);
-    assert.deepEqual(readTranslationManifest(root, "stable"), records);
-    assert.equal(readFileSync(stableCopy, "utf8"), "# Japanese");
+    assert.deepEqual(loadTranslation(root, "stable", file, hash), received);
+    assert.equal(readFileSync(stableCopy, "utf8"), original);
     assert.equal(existsSync(obsolete), false);
-    assert.equal(readFileSync(join(root, candidate.translationPath), "utf8"), "# Japanese");
+    assert.equal(readFileSync(nextPath, "utf8"), original);
   }
-  writeFileSync(stableCopy, "# Stable correction");
+  writeFileSync(stableCopy, correction);
   assert.equal(transferTranslations(root, "stable", "next", sources).copied, 1);
-  const reverse = loadTranslation(root, file, hash, readTranslationManifest(root, "next"));
+  const reverse = loadTranslation(root, "next", file, hash);
   assert.equal(reverse.status, "source-changed");
   assert.equal(reverse.content, "# Stable correction");
-  assert.equal(existsSync(join(root, candidate.translationPath)), false);
+  assert.equal(readFileSync(nextPath, "utf8"), correction);
 });
 
 test("transfer applies the destination publication list for any registered edition", () => {
-  const { root, sources, repository, commit, candidate, nextManifest } = transferFixture();
+  const { root, sources, repository, commit, nextPath } = transferFixture();
   const hash = readDocument(repository, commit, file).sha256;
   sources.editions.lts = { ...sources.editions.next, path: "lts" };
   writeFileSync(
     join(safeDirectory(root, "config/lts"), "publication.json"),
     JSON.stringify({ files: [file] }),
   );
+  writeFileSync(nextPath, serializeTranslation("# Japanese", hash));
   writeFileSync(
-    nextManifest,
-    JSON.stringify({
-      translations: [
-        { ...candidate, sourceSha256: hash },
-        {
-          ...candidate,
-          sourcePath: "packages/gitlode/docs/profiling.md",
-          translationPath: "translations/ja/next/profiling.md",
-        },
-      ],
-    }),
+    join(dirname(nextPath), "profiling.md"),
+    serializeTranslation("# Other guide", hash),
   );
   assert.deepEqual(transferTranslations(root, "next", "lts", sources), {
     from: "next",
@@ -231,16 +228,17 @@ test("transfer applies the destination publication list for any registered editi
     review: 0,
     missing: 0,
   });
+  assert.equal(loadTranslation(root, "lts", file, hash).status, "current");
   assert.equal(
-    loadTranslation(root, file, hash, readTranslationManifest(root, "lts")).status,
-    "current",
+    existsSync(join(root, "translations/ja/lts/packages/gitlode/docs/profiling.md")),
+    false,
   );
 });
 
 test("a valid empty transfer clears the destination and produces English fallback", () => {
-  const { root, sources, nextManifest } = transferFixture();
+  const { root, sources, nextPath } = transferFixture();
   assert.equal(transferTranslations(root, "next", "stable", sources).copied, 1);
-  writeFileSync(nextManifest, JSON.stringify({ translations: [] }));
+  unlinkSync(nextPath);
   assert.deepEqual(transferTranslations(root, "next", "stable", sources), {
     from: "next",
     to: "stable",
@@ -248,35 +246,35 @@ test("a valid empty transfer clears the destination and produces English fallbac
     review: 0,
     missing: 1,
   });
-  assert.deepEqual(readdirSync(join(root, "translations/ja/stable")), ["manifest.json"]);
+  assert.deepEqual(readdirSync(join(root, "translations/ja/stable")), []);
   const prepared = prepareContent(root, "stable", "/", { staging: stage(root, sources) });
   assert.equal(prepared.pages.find((page) => page.locale === "ja")?.status, "missing");
 });
 
-test("missing transfer input leaves the previous translation directory intact", () => {
-  const { root, sources, candidate, nextManifest } = transferFixture();
+test("invalid transfer input leaves the previous translation directory intact", () => {
+  const { root, sources, nextPath } = transferFixture();
   transferTranslations(root, "next", "stable", sources);
-  const stableManifest = join(root, "translations/ja/stable/manifest.json");
-  const previous = readFileSync(stableManifest);
-  unlinkSync(join(root, candidate.translationPath));
+  const stableCopy = join(root, "translations/ja/stable", file);
+  const previous = readFileSync(stableCopy);
+  writeFileSync(nextPath, "# Missing metadata");
   assert.throws(
     () => transferTranslations(root, "next", "stable", sources),
-    /unreadable translation/,
+    /Invalid translation frontmatter/,
   );
-  writeFileSync(nextManifest, JSON.stringify({ translations: [] }));
+  unlinkSync(nextPath);
   writeFileSync(
     join(root, "config/stable/publication.json"),
     JSON.stringify({ files: ["packages/gitlode/docs/profiling.md"] }),
   );
   assert.throws(() => transferTranslations(root, "next", "stable", sources), /selected file/);
-  assert.deepEqual(readFileSync(stableManifest), previous);
-  assert.equal(readFileSync(join(root, "translations/ja/stable", file), "utf8"), "# Japanese");
+  assert.deepEqual(readFileSync(stableCopy), previous);
 });
 
 test("transfer restores the previous directory when installation fails", (t) => {
-  const { root, sources, candidate } = transferFixture();
+  const { root, sources, nextPath, checkedHash } = transferFixture();
   transferTranslations(root, "next", "stable", sources);
-  writeFileSync(join(root, candidate.translationPath), "# Updated Japanese");
+  const updated = serializeTranslation("# Updated Japanese", checkedHash);
+  writeFileSync(nextPath, updated);
   const target = join(root, "translations/ja/stable");
   const rename = fs.renameSync;
   const mocked = t.mock.method(fs, "renameSync", (from: PathLike, to: PathLike) => {
@@ -294,14 +292,16 @@ test("transfer restores the previous directory when installation fails", (t) => 
     mocked.mock.restore();
     syncBuiltinESMExports();
   }
-  assert.equal(readFileSync(join(target, file), "utf8"), "# Japanese");
-  assert.equal(readTranslationManifest(root, "stable").size, 1);
+  assert.equal(
+    readFileSync(join(target, file), "utf8"),
+    serializeTranslation("# Japanese", checkedHash),
+  );
   transferTranslations(root, "next", "stable", sources);
-  assert.equal(readFileSync(join(target, file), "utf8"), "# Updated Japanese");
+  assert.equal(readFileSync(join(target, file), "utf8"), updated);
 });
 
 test("transfer refuses a linked destination directory and respects the shared lock", () => {
-  const { root, sources, candidate } = transferFixture();
+  const { root, sources, nextPath, checkedHash } = transferFixture();
   const origin = join(root, "translations/ja/next");
   symlinkSync(
     origin,
@@ -309,7 +309,7 @@ test("transfer refuses a linked destination directory and respects the shared lo
     process.platform === "win32" ? "junction" : "dir",
   );
   assert.throws(() => transferTranslations(root, "next", "stable", sources), /Unsafe destination/);
-  assert.equal(readFileSync(join(root, candidate.translationPath), "utf8"), "# Japanese");
+  assert.equal(readFileSync(nextPath, "utf8"), serializeTranslation("# Japanese", checkedHash));
   const lock = join(root, ".generated/translation-transfer.lock");
   writeFileSync(lock, "locked", { flag: "wx" });
   assert.throws(() => transferTranslations(root, "stable", "next", sources), { code: "EEXIST" });

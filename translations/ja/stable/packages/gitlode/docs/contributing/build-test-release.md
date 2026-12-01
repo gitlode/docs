@@ -1,3 +1,7 @@
+---
+sourceSha256: "b21aba1f4b5beb175ae0b1898801dc3ff43bbaa787584bfda9876db7ae7fb0a4"
+---
+
 # Build, Test, and Release Validation
 
 ## Purpose and scope

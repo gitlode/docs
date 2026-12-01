@@ -1,6 +1,6 @@
 # Update an edition
 
-Edit `config/editions.json` for the public path and label. Edit `config/<edition>/source.json` for the ref and pinned commit. The keys `stable` and `next` are edition IDs used in translation records, staging and verification reports.
+Edit `config/editions.json` for the public path and label. Edit `config/<edition>/source.json` for the ref and pinned commit. The keys `stable` and `next` are edition IDs used in translation paths, staging and verification reports.
 The header dropdown uses the configured labels, paths, and edition order in both languages.
 The names `stable` and `next` describe release and development roles in this workflow. Every
 registered edition uses the same build and transfer rules.
@@ -23,7 +23,7 @@ editions are assembled into a fresh artifact. Changing paths creates no redirect
    Review the landing page and version switch in both locales before release.
 
 Individual document routes follow the selected source paths. On an upstream move or rename,
-review selection, sidebar references and translation records together. Old document URLs may
+review selection, sidebar references and translation file paths together. Old document URLs may
 stop resolving after publication. Revisit redirects if a concrete compatibility need arises.
 
 ## Review a source update PR
@@ -66,8 +66,8 @@ cross-repository triggers if experience with this workflow shows a need.
 Add its ID, unique public path and display label to `config/editions.json`. Set
 `defaultEdition` to choose the default preview. Provide the same source, publication and
 navigation files under `config/<id>/` as for the other editions. Acquire the pins, then
-transfer translations into the new edition or initialize its manifest with an empty
-`translations` array. The combined build, language-specific edition links and search
+transfer translations into the new edition if available. Documents without translation files
+use English fallback. The combined build, language-specific edition links and search
 checks cover every registered edition.
 
 ## Stable release policy
