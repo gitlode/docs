@@ -1,3 +1,7 @@
+---
+sourceSha256: "d54b23bdd2283d1dbd2a3bbc48a0639df2197621e4ab6c2befd0f0aca974e02f"
+---
+
 # @gitlode/plugin-identity-profile
 
 識別情報の正規化とプロファイルの拡充を行う gitlode 公式プラグインパッケージです。

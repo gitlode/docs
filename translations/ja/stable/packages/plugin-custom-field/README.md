@@ -1,3 +1,7 @@
+---
+sourceSha256: "31a2475fc8df485819eb97718dc1a8cffdf8f7a3a0b7dd52cc98e0b6d584f094"
+---
+
 # @gitlode/plugin-custom-field
 
 静的なカスタムフィールドを gitlode の各出力レコードの `extensions["custom-field"]` に追加します。

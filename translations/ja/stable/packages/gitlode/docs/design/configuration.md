@@ -1,3 +1,7 @@
+---
+sourceSha256: "3c2dd5887e3a80370b9967e9d885882ac887b8f10b852d788df6b490669529eb"
+---
+
 # Configuration File Design
 
 ## Purpose

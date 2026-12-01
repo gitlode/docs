@@ -1,131 +1,111 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 
 import { safeDirectory } from "../src/publishing/pipeline.ts";
-import {
-  loadTranslation,
-  readTranslationManifest,
-  translationFreshness,
-  validateTranslationManifest,
-} from "../src/publishing/translations.ts";
+import { loadTranslation, serializeTranslation } from "../src/publishing/translations.ts";
 
 const sourcePath = "packages/gitlode/docs/profiling.md";
+const translationPath = "translations/ja/next/" + sourcePath;
 const hash = "a".repeat(64);
-const record = {
-  edition: "next",
-  locale: "ja",
-  sourcePath,
-  sourceSha256: hash,
-  translationPath: "translations/ja/next/profiling.md",
-};
+const markdown = "# プロファイリング\n\n日本語の例です。\n";
 const scratch = safeDirectory(resolve("."), ".generated/tests");
 
-function fixture(entries: unknown[] = [record], createTranslation = true) {
+function fixture(content = serializeTranslation(markdown, hash)) {
   const root = mkdtempSync(join(scratch, "translations-"));
-  safeDirectory(root, "translations/ja/next");
-  writeFileSync(
-    join(root, "translations/ja/next/manifest.json"),
-    JSON.stringify({ translations: entries }),
-  );
-  if (createTranslation)
-    writeFileSync(join(root, record.translationPath), "# プロファイリング\n\n日本語の例です。\n");
-  safeDirectory(root, "translations/ja/stable");
-  writeFileSync(
-    join(root, "translations/ja/stable/manifest.json"),
-    JSON.stringify({ translations: [] }),
-  );
+  safeDirectory(root, dirname(translationPath));
+  writeFileSync(join(root, translationPath), content);
   return root;
 }
 
-function translation(root: string, edition: string, sha256 = hash) {
-  return loadTranslation(root, sourcePath, sha256, readTranslationManifest(root, edition));
-}
-
-test("translation freshness uses only canonical file identity and allows review without editing translation", () => {
+test("translation freshness uses the checked source hash and allows a hash-only review", () => {
   const root = fixture();
-  const current = translation(root, "next");
-  assert.equal(current.status, "current");
-  assert.match(current.content, /日本語/);
-  assert.equal(translation(root, "next", "b".repeat(64)).status, "source-changed");
-  // Unrelated repository changes cannot affect this comparison: there is no commit identity input.
-  assert.equal(translationFreshness(hash, hash), "current");
-  writeFileSync(
-    join(root, "translations/ja/next/manifest.json"),
-    JSON.stringify({ translations: [{ ...record, sourceSha256: "b".repeat(64) }] }),
-  );
-  const reviewed = translation(root, "next", "b".repeat(64));
-  assert.equal(reviewed.status, "current");
-  assert.equal(reviewed.content, current.content);
+  const updatedHash = "b".repeat(64);
+  assert.deepEqual(loadTranslation(root, "next", sourcePath, hash), {
+    status: "current",
+    content: markdown,
+    sourceSha256: hash,
+    translationPath,
+  });
+  assert.equal(loadTranslation(root, "next", sourcePath, updatedHash).status, "source-changed");
+
+  writeFileSync(join(root, translationPath), serializeTranslation(markdown, updatedHash));
+  assert.deepEqual(loadTranslation(root, "next", sourcePath, updatedHash), {
+    status: "current",
+    content: markdown,
+    sourceSha256: updatedHash,
+    translationPath,
+  });
 });
 
-test("missing records fall back but declared absent files and absent manifest fail", () => {
-  assert.deepEqual(translation(fixture([]), "next"), { status: "missing" });
-  assert.throws(
-    () => translation(fixture([record], false), "next"),
-    /Missing or unreadable translation file/,
-  );
-  const root = mkdtempSync(join(scratch, "no-manifest-"));
-  assert.throws(() => readTranslationManifest(root, "next"), /manifest\.json/);
+test("absent translations fall back within the requested edition", () => {
+  const root = fixture();
+  assert.deepEqual(loadTranslation(root, "stable", sourcePath, hash), { status: "missing" });
+  assert.deepEqual(loadTranslation(root, "next", "packages/gitlode/docs/usage.md", hash), {
+    status: "missing",
+  });
 });
 
-test("next translations are never substituted for stable even when source hashes match", () => {
-  assert.deepEqual(translation(fixture(), "stable"), { status: "missing" });
-  assert.throws(() => readTranslationManifest(fixture(), "../development"), /edition/);
-  const foreign = {
-    ...record,
-    edition: "stable",
-    translationPath: "translations/ja/stable/profiling.md",
-  };
-  assert.throws(() => readTranslationManifest(fixture([foreign]), "next"), /Unexpected edition/);
+test("translation frontmatter accepts Windows line endings and preserves the Markdown body", () => {
+  const body = "\r\n" + markdown.replaceAll("\n", "\r\n");
+  const input = "\uFEFF---\r\nsourceSha256: '" + hash + "'\r\n---\r\n\r\n" + body;
+  assert.deepEqual(loadTranslation(fixture(input), "next", sourcePath, hash), {
+    status: "current",
+    content: body,
+    sourceSha256: hash,
+    translationPath,
+  });
+  const unquoted = "---\nsourceSha256: " + hash + "\n---\n" + markdown;
+  assert.equal(loadTranslation(fixture(unquoted), "next", sourcePath, hash).status, "current");
 });
 
-test("manifest validates schema, hashes, publication policy, duplicates, and edition-specific paths", () => {
-  for (const invalid of [null, [], {}, { translations: {} }, { translations: [null] }]) {
-    assert.throws(() => validateTranslationManifest(invalid));
+test("a translation file must begin with frontmatter containing just a valid source SHA-256", () => {
+  const valid = serializeTranslation(markdown, hash);
+  for (const invalid of [
+    markdown,
+    valid.replace(hash, "short"),
+    valid.replace(hash, hash.toUpperCase()),
+    valid.replace("sourceSha256:", "title:"),
+    valid.replace("\n---\n", "\n"),
+    valid.replace("\n---\n", "\nlayout: home\n---\n"),
+    valid.replace("\n---\n", "\nsourceSha256: " + hash + "\n---\n"),
+  ]) {
+    assert.throws(
+      () => loadTranslation(fixture(invalid), "next", sourcePath, hash),
+      /Invalid translation frontmatter.*sourceSha256/,
+    );
   }
-  for (const entry of [
-    { ...record, sourceSha256: "commit" },
-    { ...record, locale: "en" },
-    { ...record, sourcePath: "packages/gitlode/docs/handoff/README.md" },
-    { ...record, translationPath: "translations/ja/stable/profiling.md" },
-    { ...record, translationPath: "translations/ja/next/../secret.md" },
-    { ...record, translationPath: "translations/ja/next/a.mdx" },
-    { ...record, translationPath: "C:/outside.md" },
-  ])
-    assert.throws(() => validateTranslationManifest({ translations: [entry] }));
-  assert.throws(() => validateTranslationManifest({ translations: [record, record] }), /Duplicate/);
+  assert.throws(() => serializeTranslation(markdown, "bad"), /lowercase SHA-256/);
+});
+
+test("translation loading validates edition, publication path and current hash before lookup", () => {
+  const root = fixture();
+  assert.throws(() => loadTranslation(root, "../development", sourcePath, hash), /edition/);
+  assert.throws(() => loadTranslation(root, "next", "../other.md", hash), /Unsafe/);
   assert.throws(
-    () =>
-      validateTranslationManifest({
-        translations: [record, { ...record, sourcePath: "packages/gitlode/docs/usage.md" }],
-      }),
-    /Duplicate/,
+    () => loadTranslation(root, "next", "packages/gitlode/docs/handoff/README.md", hash),
+    /publication policy/,
   );
+  assert.throws(() => loadTranslation(root, "next", sourcePath, "bad"), /lowercase SHA-256/);
 });
 
 test("translation reads reject symlink or junction directories", () => {
-  const root = fixture([{ ...record, translationPath: "translations/ja/next/link/profiling.md" }]);
+  const root = mkdtempSync(join(scratch, "linked-translation-"));
+  const parent = safeDirectory(root, "translations/ja/next/packages/gitlode");
   const external = mkdtempSync(join(scratch, "external-translation-"));
-  writeFileSync(join(external, "profiling.md"), "# Outside\n");
-  symlinkSync(
-    external,
-    join(root, "translations/ja/next/link"),
-    process.platform === "win32" ? "junction" : "dir",
-  );
-  assert.throws(() => translation(root, "next"), /Unsafe translation path/);
+  writeFileSync(join(external, "profiling.md"), serializeTranslation(markdown, hash));
+  symlinkSync(external, join(parent, "docs"), process.platform === "win32" ? "junction" : "dir");
+  assert.throws(() => loadTranslation(root, "next", sourcePath, hash), /Unsafe translation path/);
 });
 
-test("manifest itself cannot be reached through a symlink or junction", () => {
-  const root = mkdtempSync(join(scratch, "manifest-link-"));
-  const external = mkdtempSync(join(scratch, "external-manifest-"));
-  mkdirSync(join(external, "files"));
-  writeFileSync(join(external, "manifest.json"), JSON.stringify({ translations: [] }));
+test("a linked translation root is rejected even when the document is absent", () => {
+  const root = mkdtempSync(join(scratch, "translation-root-link-"));
+  const external = mkdtempSync(join(scratch, "external-translation-root-"));
   symlinkSync(
     external,
     join(root, "translations"),
     process.platform === "win32" ? "junction" : "dir",
   );
-  assert.throws(() => readTranslationManifest(root, "next"), /Unsafe translation path/);
+  assert.throws(() => loadTranslation(root, "next", sourcePath, hash), /Unsafe translation path/);
 });

@@ -1,3 +1,7 @@
+---
+sourceSha256: "fbd39e7e496e507a5aa4774e4bc7a69afdb7a13ab9fd40cf125363ac974847df"
+---
+
 # @gitlode/plugin-file-type
 
 ファイル種別を分類するための gitlode 公式プラグインパッケージです。

@@ -1,3 +1,7 @@
+---
+sourceSha256: "1d39dcf597eb28c59ade52d136c82838d60047be6ba67c51b9b102799f411524"
+---
+
 # @gitlode/plugin-conventional-commits
 
 [conventional-commits-parser](https://www.npmjs.com/package/conventional-commits-parser) でコミットメッセージを解析し、解析結果を gitlode の各出力レコードの `extensions["conventional-commits"]` に書き込みます。

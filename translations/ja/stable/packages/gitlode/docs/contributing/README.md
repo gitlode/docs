@@ -1,3 +1,7 @@
+---
+sourceSha256: "915622cf08bbcf7eb1af602d9b48d6c5068e16a441a80197f8938d5e94356d51"
+---
+
 # gitlode Contributing Documentation
 
 このディレクトリには、gitlode リポジトリに影響する作業のうち、製品の動作や実装設計の契約に当たらないものについて、コントリビューター向けの継続的な方針を収録しています。

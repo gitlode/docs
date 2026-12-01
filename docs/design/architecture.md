@@ -84,14 +84,18 @@ The source path determines the route within each locale. For example, `design/RE
 
 ### Translation state and page behavior
 
-Each edition has one Japanese translation manifest at `translations/ja/<edition>/manifest.json`. Git history records earlier contents. For each Japanese page, [translation loading](../../src/publishing/translations.ts) compares the recorded SHA-256 of the canonical English file with the **selected file's** SHA-256.
+For each selected English file, [translation loading](../../src/publishing/translations.ts)
+looks for `translations/ja/<edition>/<sourcePath>`. The path identifies the locale, edition and
+canonical source. Translation frontmatter stores the checked English `sourceSha256`, which the
+loader compares with the **selected file's** SHA-256. Each translation carries its own metadata
+in Git.
 
-| Japanese input                  | Generated page                                                                                                                |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| No translation record           | English body marked with `lang="en"` and a fallback notice. Body links follow the English locale. The sidebar stays Japanese. |
-| Translation and matching hash   | Japanese body. The match identifies the reviewed source bytes.                                                                |
-| Translation and different hash  | Japanese body with a source-change notice.                                                                                    |
-| Record points to an absent file | Build error.                                                                                                                  |
+| Japanese input                             | Generated page                                                                                                                |
+| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| No translation file                        | English body marked with `lang="en"` and a fallback notice. Body links follow the English locale. The sidebar stays Japanese. |
+| Translation and matching hash              | Japanese body. The match identifies the reviewed source bytes.                                                                |
+| Translation and different hash             | Japanese body with a source-change notice.                                                                                    |
+| Missing or invalid translation frontmatter | Build error.                                                                                                                  |
 
 [Translation transfer](../../src/publishing/translation-transfer.ts) prepares a complete replacement in `.generated/`, then installs it as the destination edition's translation directory. A shared lock keeps concurrent transfers from reading or changing the same edition during replacement. If installation fails, it attempts to restore the previous directory. Every copy carries the original checked hash. See [translation operations](../operations/translations.md#transfer-between-editions).
 
@@ -106,7 +110,13 @@ The VitePress default theme's `nav` menu lists the configured editions for the c
 
 [Staging](../../src/publishing/pipeline.ts) reads regular blobs using Git tree and object commands, preserving their bytes. It rejects unsupported paths and entries, including traversal, symlinks and submodules. Generated directory checks reject symlinks and junctions. Concurrent hostile mutation of the local filesystem is outside this model.
 
-Staged Markdown is still untrusted. Preparation rechecks its hash and applies the [Markdown policy](../../src/publishing/markdown.ts) to the chosen English or Japanese body. It rejects raw HTML, imported frontmatter, Vue expressions outside code, unsafe URLs, imported images and include directives. Include comments are rejected even inside code fences because the renderer expands them before Markdown parsing. Serialization and link rewriting affect generated Markdown only.
+The translation loader extracts the single validated `sourceSha256` field before returning the
+Markdown body. Preparation rechecks the staged English hash and treats either body as
+untrusted under the [Markdown policy](../../src/publishing/markdown.ts). The policy rejects raw
+HTML, imported frontmatter, Vue expressions outside code, unsafe URLs, imported images and
+include directives. Include comments are rejected even inside code fences because the renderer
+expands them before Markdown parsing. Serialization and link rewriting affect generated
+Markdown only.
 
 The adapter adds trusted frontmatter, attribution, landing pages and VitePress configuration after content preparation. Rendering checks compare generated HTML with snapshots, including headings and code blocks. Combined-output checks validate local references and fragments under the deployment base and reject excluded output. External HTTP links are not fetched. See the [VitePress upgrade checks](../contributing/development.md#vitepress-upgrades) when changing the renderer or its configuration.
 

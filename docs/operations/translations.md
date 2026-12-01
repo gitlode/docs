@@ -26,12 +26,12 @@ instructions. Use the [project's development environment](../contributing/develo
 and confirm the Cloud environment can install dependencies, acquire the pinned upstream sources,
 and create a topic branch and PR.
 
-For example, use this request from `main` to try the workflow with one document:
+This request from `main` covers all missing translations in one edition.
 
 ```text
-Follow docs/agents/translation.md. Add the Japanese translation of
-packages/plugin-file-type/README.md for the next edition. Commit the translation
-and its manifest record on a topic branch and open a PR against main for review.
+Follow docs/agents/translation.md. Translate the published documents without
+Japanese files in the stable edition. Group related translations into reviewable
+PRs against main.
 ```
 
 Use the PR's pinned English links to review the Japanese against the original. Check any
@@ -56,15 +56,15 @@ before running the transfer on the PR branch.
 
 Acquire the configured pins, then run `npm run translations:transfer -- --from next --to stable`.
 Both arguments accept any registered edition ID. The command matches each path in the destination
-publication list against the source manifest, copies the matching translation and retains its
-checked English SHA-256. Relative links to targets that exist only at the origin become links at
-that pinned upstream commit. Readers see a source-change notice when the checked hash differs
-from the destination English file. Pages without a matching record use English fallback, including
-every page when the result is an empty manifest.
+publication list to a translation file in the source edition. It copies the matching translation
+with its checked English SHA-256 in frontmatter. Relative links to targets that exist only at
+the origin become links at that pinned upstream commit. Readers see a source-change notice
+when the checked hash differs from the destination English file. Pages without a matching
+translation file use English fallback, including every page when the transfer finds no translations.
 
 Review the additions, changes and removals under the destination directory in the PR. Use the
-`review` and `missing` counts to check source-change notices and fallbacks. Commit the manifest,
-added Markdown and removed files together, then validate the edition. Repeating the transfer with
+`review` and `missing` counts to check source-change notices and fallbacks. Commit the Markdown
+additions, updates and removals together, then validate the edition. Repeating the transfer with
 the same inputs produces the same destination files.
 
 The command prepares the replacement before changing the destination. If a transfer is interrupted,
@@ -75,33 +75,39 @@ committed translations from Git. Remove the stale lock after checking the state.
 
 ## Add or correct a translation
 
-Use `translations/ja/<edition>/manifest.json`. Store each new or revised translation at
-`translations/ja/<edition>/<sourcePath>`, preserving the original directory structure and
-filename. For `packages/plugin-file-type/README.md`, use
+Store each new or revised translation at `translations/ja/<edition>/<sourcePath>`,
+preserving the original directory structure and filename. For `packages/plugin-file-type/README.md`, use
 `translations/ja/<edition>/packages/plugin-file-type/README.md`. Earlier revisions of the
 edition's translations are available in Git history.
 
+Begin the translation with frontmatter containing the single field `sourceSha256`, a
+64-digit lowercase hexadecimal hash. Follow the closing delimiter with a blank line and
+the Markdown body.
+
+```yaml
+---
+sourceSha256: "fbd39e7e496e507a5aa4774e4bc7a69afdb7a13ab9fd40cf125363ac974847df"
+---
+```
+
 1. Run `npm run content:stage` after acquiring the configured pins. Open the resulting
-   `manifest.json` and locate the document by edition name and `sourcePath`. Use its
-   `sourceUrl` to inspect the exact English revision and its `sha256` for the translation record.
+   staging `manifest.json` and locate the document by edition name and `sourcePath`. Use its
+   `sourceUrl` to inspect the exact English revision and its `sha256` for the translation.
 2. Add or edit the Markdown at that path. Keep the original English headings as written so
    section links use the same anchors in both locales. Keep commands and output examples
    faithful to the original. Translate link labels in the body and preserve their destinations.
    Relative links resolve from the canonical English document's directory.
-3. In the edition's manifest, maintain one record for the edition, locale and canonical
-   path. Set `translationPath` to the translation's repository-relative path. When revising a
-   translation stored at an older path, move the Markdown and update its manifest record in the
-   same change. Set `sourceSha256` to the hash of the English text actually checked. A Japanese-only
-   correction against the same original keeps the existing hash.
+3. Set `sourceSha256` in the file's frontmatter to the hash of the English text actually checked.
+   Use the same checked hash for a Japanese-only correction against the same source.
 4. When the original changes, compare its previous and current texts and check the affected
    passages. Include the new checked hash in the proposed change, even when the existing
    Japanese remains accurate. Incorporate it into the publication branch after human review.
    The site displays a source-change notice while the old hash is in use. An unchanged file
    remains current across a commit change.
 5. Follow the [edition verification procedure](editions.md) to build the site and verify the
-   Japanese route, language switch, matching section anchors, links and examples. A missing
-   record produces the English fallback with a Japanese notice. A record pointing to a missing
-   file fails validation.
+   Japanese route, language switch, matching section anchors, links and examples. An absent
+   translation file produces the English fallback with a Japanese notice. A translation file
+   with missing or invalid frontmatter fails validation.
 
 Stable corrections and additions follow the [stable release policy](editions.md#stable-release-policy).
 

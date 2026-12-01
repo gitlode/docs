@@ -1,3 +1,7 @@
+---
+sourceSha256: "6efc7c6295101ec87e87bd140f2681a56e17cabfcf0d44811978677b2b5102b2"
+---
+
 # @gitlode/plugin-assay-metrics
 
 開発活動のヒューリスティックな指標を提供する gitlode 公式プラグインです。

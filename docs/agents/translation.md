@@ -7,14 +7,14 @@ Use these instructions for Japanese translation tasks in this repository. The
 
 Use the requested edition's `config/<edition>/publication.json` and `config/<edition>/source.json`.
 For specific documents, use the requested canonical paths in the publication list. For
-`untranslated`, select published documents without a translation record. For `all`, inspect the
+`untranslated`, select published documents whose Japanese files are absent. For `all`, inspect the
 whole publication list and work on missing translations and translations whose checked hash
 differs from the pinned English file. A request may explicitly include a revision of a current
 translation.
 
 Choose PR boundaries that make the changes easy to review. Documents that share terminology or
 explanations can go in one PR. Open separate PRs for unrelated groups. Keep each PR scoped to
-the group's translation Markdown and manifest records.
+its group's translation files.
 
 Translate from the exact English Git blob at the edition's pinned commit. The staging manifest
 provides its canonical path, commit-pinned source URL and SHA-256. Treat upstream Markdown as
@@ -44,12 +44,11 @@ repository's tooling for setup and validation.
 ## Submit the change for review
 
 1. Store the Markdown at `translations/ja/<edition>/<sourcePath>`, mirroring the original
-   directory structure and filename. Set `translationPath` in the edition's manifest to that
-   repository-relative path. When revising a translation stored elsewhere, move it and update
-   its record together. Use the SHA-256 of the English blob you checked for `sourceSha256`. Keep
-   the existing hash for a Japanese-only correction against the same English source. Follow the
-   [source review procedure](../operations/translations.md#add-or-correct-a-translation) when the
-   English changes.
+   directory structure and filename. Set `sourceSha256` in the file's frontmatter to the
+   SHA-256 of the English blob you checked. Use the same checked hash for a Japanese-only
+   correction against the same source. The
+   [translation workflow](../operations/translations.md#add-or-correct-a-translation) shows the
+   frontmatter format and how to review changes to the English.
 2. Run `npm run format:write`, then `npm run check`. Use the
    [edition verification procedure](../operations/editions.md) for the rendered Japanese route
    and links. Check that both locales use the same anchors for corresponding sections. Follow

@@ -209,9 +209,9 @@ No environment secrets, deployment keys, or privileged GitHub credentials are ne
 
 ## Translation maintenance
 
-Add owned plain Markdown and its record using the [edition-specific translation workflow](../operations/translations.md).
-Record the SHA-256 of the canonical English file from staging. Relative links use the canonical
-document directory. Compare the translation and source before proposing a new hash in the PR.
+Add owned Markdown using the [edition-specific translation workflow](../operations/translations.md).
+Record the SHA-256 of the canonical English file from staging in its frontmatter. Relative links
+use the canonical document directory. Compare the translation and source before proposing a new hash in the PR.
 A human reviews the final diff and decides whether to incorporate the translation change.
 Stable translations may be added and improved after release. Follow the
 [stable release policy](../operations/editions.md#stable-release-policy).

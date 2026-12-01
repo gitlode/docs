@@ -21,12 +21,7 @@ import {
   validatePublication,
 } from "./pipeline.ts";
 import type { Publication } from "./pipeline.ts";
-import {
-  readOwnedFile,
-  readTranslationManifest,
-  validateTranslationManifest,
-} from "./translations.ts";
-import type { TranslationRecord } from "./translations.ts";
+import { loadTranslation, serializeTranslation } from "./translations.ts";
 
 function replaceDirectory(target: string, replacement: string, previous: string) {
   const existing = lstatSync(target, { throwIfNoEntry: false });
@@ -67,7 +62,6 @@ export function transferTranslations(
   const fd = openSync(lock, "wx");
   try {
     writeFileSync(fd, `${process.pid}\n`);
-    const candidates = readTranslationManifest(root, from);
     const publication: Publication = JSON.parse(
       readFileSync(join(root, "config", to, "publication.json"), "utf8"),
     );
@@ -80,16 +74,15 @@ export function transferTranslations(
     try {
       const replacement = safeDirectory(pending, "replacement");
       const target = join(safeDirectory(root, "translations/ja"), to);
-      const records: TranslationRecord[] = [];
       const routes = new Map<string, string>();
+      let copied = 0;
       let review = 0;
       for (const sourcePath of publication.files) {
         const { sha256 } = readDocument(join(generated, "source"), destination.commit, sourcePath);
-        const candidate = candidates.get(sourcePath);
-        if (!candidate) continue;
-        const source = readOwnedFile(root, candidate.translationPath);
+        const translation = loadTranslation(root, from, sourcePath, sha256);
+        if (translation.status === "missing") continue;
         const content = prepareTransferLinks(
-          source,
+          translation.content,
           { sourcePath, commit: origin.commit, tree: originTree, routes, base: "/" },
           destinationTree,
         );
@@ -101,25 +94,24 @@ export function transferTranslations(
           base: "/",
         });
         safeDirectory(replacement, dirname(sourcePath));
-        writeFileSync(join(replacement, sourcePath), content, { flag: "wx" });
-        records.push({
-          ...candidate,
-          edition: to,
-          translationPath: `translations/ja/${to}/${sourcePath}`,
-        });
-        if (candidate.sourceSha256 !== sha256) review++;
+        writeFileSync(
+          join(replacement, sourcePath),
+          serializeTranslation(content, translation.sourceSha256),
+          {
+            flag: "wx",
+          },
+        );
+        copied++;
+        if (translation.status === "source-changed") review++;
       }
-      const data = { translations: records };
-      validateTranslationManifest(data);
-      writeFileSync(join(replacement, "manifest.json"), JSON.stringify(data, null, 2) + "\n");
       replaceDirectory(target, replacement, previous);
       installed = true;
       return {
         from,
         to,
-        copied: records.length,
+        copied,
         review,
-        missing: publication.files.length - records.length,
+        missing: publication.files.length - copied,
       };
     } finally {
       // Keep the backup if a failed installation could not restore it.

@@ -14,7 +14,7 @@ Edit `config/<edition>/navigation.json` to change group labels, group order and 
 within that edition. Each listed document must belong to the same edition's publication list.
 For changes to a released edition's selection or sidebar, follow the [stable release policy](editions.md#stable-release-policy).
 
-Check the file at each applicable pin and review incoming links and translation records.
+Check the file at each applicable pin and review incoming links and translation files.
 Relative links to published documents become site links; other existing files and directories
 remain links to the pinned upstream revision. Imported images remain unsupported. Run
 `npm run check`, then follow the [edition build and verification procedure](editions.md).

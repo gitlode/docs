@@ -1,3 +1,7 @@
+---
+sourceSha256: "8b40593c5257a32b1b935569d5a8cc0ec653563a3b590fa323d53c7e286bc417"
+---
+
 # gitlode Design Documentation
 
 このディレクトリには、`gitlode` パッケージの継続的に参照する設計文書が含まれます。
