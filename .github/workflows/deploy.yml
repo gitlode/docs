@@ -1,0 +1,51 @@
+name: Deploy documentation
+on:
+  workflow_dispatch:
+    inputs:
+      publish_sha:
+        description: Approved full main commit SHA from the verified Pages candidate.
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.ref == 'refs/heads/main' && 'pages-main' || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  check-revision:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Check approved main revision
+        env:
+          REQUESTED_SHA: ${{ inputs.publish_sha }}
+        run: |
+          if [[ "$GITHUB_REF" != refs/heads/main || "$REQUESTED_SHA" != "$GITHUB_SHA" ]]; then
+            echo "::error::Choose main and enter its exact reviewed commit SHA."
+            exit 1
+          fi
+
+  prepare:
+    needs: check-revision
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - name: Deploy approved Pages artifact
+        id: pages
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ needs.prepare.outputs.artifact_name }}

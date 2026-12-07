@@ -36,7 +36,7 @@ Use a regular pull request in `gitlode/docs` for each source update.
   those changes are ready for readers. One PR can include several related changes.
 
 The maintainer selects the pin and opens the PR manually. The existing read-only
-[validation workflow](../../.github/workflows/docs.yml) checks the proposed revision,
+[validation workflow](../../.github/workflows/ci.yml) checks the proposed revision,
 builds the site and verifies HTTP responses and search. Revisit automated PR creation or
 cross-repository triggers if experience with this workflow shows a need.
 

@@ -1,9 +1,9 @@
 # Publish and recover the Pages site
 
-The owner authorizes the first production launch. A maintainer runs the existing
-[Documentation validation workflow](../../.github/workflows/docs.yml) manually on `main`.
-PRs and pushes to `main` run read-only validation. Only the manual deploy job gets Pages and OIDC
-write permissions and uses the `github-pages` environment.
+The owner authorizes the first production launch. A maintainer prepares a candidate with
+[Documentation validation](../../.github/workflows/ci.yml) on `main` and publishes the approved
+revision with [Deploy documentation](../../.github/workflows/deploy.yml). The deployment job
+uses the `github-pages` environment and holds the Pages and OIDC write permissions.
 
 ## Before the first launch
 
@@ -19,17 +19,19 @@ write permissions and uses the `github-pages` environment.
 
 ## Prepare, then publish
 
-1. Open [Actions → Documentation validation](https://github.com/gitlode/docs/actions/workflows/docs.yml).
-   Select **Run workflow**, branch **main**, and leave **publish_sha** blank. The run builds
+1. Open [Actions → Documentation validation](https://github.com/gitlode/docs/actions/workflows/ci.yml).
+   Select **Run workflow** and branch **main**. The run builds
    every configured edition, validates links, localization, loopback HTTP and search, then
    uploads only the combined static `dist/` as a Pages artifact for seven days.
-2. Check that validation and upload succeeded and deployment was skipped. Read the **Verified
+2. Check that validation and upload succeeded. Read the **Verified
    Pages candidate** summary for the docs SHA, artifact name, edition refs, pins and counts.
    For a blocked upload, check the run log and repository or organization policy permitting
    `actions/upload-pages-artifact` and its dependency `actions/upload-artifact`.
-3. After owner approval, run the workflow on **main** again and paste that full docs SHA
-   into **publish_sha**. This run rebuilds and revalidates the approved inputs and deploys
-   its own complete artifact. If main has moved, prepare and review the new SHA first.
+3. After owner approval, open [Actions → Deploy documentation](https://github.com/gitlode/docs/actions/workflows/deploy.yml).
+   Select **Run workflow**, branch **main**, and paste the full docs SHA into the required
+   **publish_sha** field. This run calls the validation workflow to rebuild and verify the
+   approved inputs, then deploys its own complete artifact. If main has moved, prepare and
+   review the new SHA first.
    Wait for any configured environment approval and the deploy job. For a permission failure,
    check the environment branch rule, Pages source, and whether `actions/deploy-pages` is
    allowed. A repository-wide writable token or a personal token is unnecessary.
@@ -64,8 +66,8 @@ Start at the deploy job's environment URL. Open the following directly over HTTP
 - **The old run cannot be rerun:** Use an ordinary recovery PR on main to restore the reviewed
   known-good source configuration, translations, lockfile and relevant site implementation
   from Git history. Confirm all pins can be acquired. Prepare and publish the resulting main
-  SHA through the same workflow. If a pin cannot be fetched, stop and select a reviewed,
-  reproducible recovery revision with the owner.
+  SHA through the [candidate and deployment steps](#prepare-then-publish). If a pin cannot be
+  fetched, stop and select a reviewed, reproducible recovery revision with the owner.
 - **First launch, no known-good deployment:** Stop issuing publish runs. If the served site
   needs immediate withdrawal, an owner with admin or maintainer access can select **Unpublish
   site** in Settings → Pages. Correct the failure, prepare again and obtain approval for the
