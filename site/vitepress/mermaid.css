@@ -1,0 +1,25 @@
+.mermaid-diagram {
+  --pele-bg: var(--vp-c-bg);
+  --pele-fg: var(--vp-c-text-1);
+  --pele-muted: var(--vp-c-text-2);
+  --pele-line: var(--vp-c-text-2);
+  --pele-surface: var(--vp-c-bg-soft);
+  --pele-surface-alt: var(--vp-c-bg-alt);
+  --pele-border: var(--vp-c-border);
+  --pele-accent: var(--vp-c-brand-1);
+
+  overflow-x: auto;
+  margin: 16px 0 8px;
+  padding: 12px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+}
+
+.mermaid-diagram > svg {
+  margin-inline: auto;
+}
+
+.mermaid-source > summary {
+  color: var(--vp-c-text-2);
+  cursor: pointer;
+}

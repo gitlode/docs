@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 
 import { defineConfig } from "vitepress";
 
+import { renderMermaidFences } from "./mermaid.ts";
 import type { PreviewSite } from "./site.ts";
 
 const root = resolve(import.meta.dirname, "..");
@@ -19,11 +20,13 @@ export default defineConfig({
   srcDir: "content",
   outDir: resolve(root, "dist"),
   cleanUrls: true,
+  head: [["style", {}, readFileSync(resolve(import.meta.dirname, "mermaid.css"), "utf8")]],
   markdown: {
     html: false,
     attrs: false,
     config(md) {
       md.disable("snippet");
+      renderMermaidFences(md);
       const render = md.renderer.render.bind(md.renderer);
       md.renderer.render = (tokens, options, env) => {
         const html = render(tokens, options, env);

@@ -225,8 +225,9 @@ For a finding, use `npm explain <package>` to trace it to a caller and check the
 status before choosing an update. Record the revision, date, registry, package versions,
 findings and any remaining release decision. Run `npm run check` against the clean install.
 
-The sole renderer is exact-pinned as `vitepress@2.0.0-alpha.21`.
+The site generator is exact-pinned as `vitepress@2.0.0-alpha.21`.
 When upgrading, rerun type checks, both edition builds, output/localization/version checks,
-search probes, and browser checks of fallback notices, navigation, and search. Alpha status means
-compatibility must be verified against the actual pinned release; the owner's adoption decision
+search probes, and browser checks of fallback notices, navigation, and search. When changing
+VitePress or Pele, also check Mermaid diagrams, their source disclosure, and both color themes.
+Verify compatibility against the actual pinned alpha release. The owner's adoption decision
 accepts that maintenance responsibility.
