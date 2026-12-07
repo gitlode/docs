@@ -125,6 +125,10 @@ block and is included in the rendering checks. If Pele cannot render a fence, th
 logs the affected page and displays the original code block. Pele uses its own layout and
 its supported Mermaid syntax can differ from Mermaid.js.
 
+The initial diagram fits within the article width and 75% of the small viewport height.
+The theme loads Pele's zoom controls on pages with diagrams and enables them for diagrams
+that shrink to fit. Readers can zoom, pan, and return to the full diagram within the same frame.
+
 The adapter adds trusted frontmatter, attribution, landing pages and VitePress configuration after content preparation. Rendering checks compare generated HTML with snapshots, including headings and code blocks. Combined-output checks validate local references and fragments under the deployment base and reject excluded output. External HTTP links are not fetched. See the [VitePress upgrade checks](../contributing/development.md#vitepress-upgrades) when changing the renderer or its configuration.
 
 ## Build artifacts and failure behavior

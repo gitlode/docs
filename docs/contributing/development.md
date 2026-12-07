@@ -228,6 +228,7 @@ findings and any remaining release decision. Run `npm run check` against the cle
 The site generator is exact-pinned as `vitepress@2.0.0-alpha.21`.
 When upgrading, rerun type checks, both edition builds, output/localization/version checks,
 search probes, and browser checks of fallback notices, navigation, and search. When changing
-VitePress or Pele, also check Mermaid diagrams, their source disclosure, and both color themes.
+VitePress or Pele, also check Mermaid fitting and zoom at wide and narrow viewports, source
+disclosure, and both color themes.
 Verify compatibility against the actual pinned alpha release. The owner's adoption decision
 accepts that maintenance responsibility.

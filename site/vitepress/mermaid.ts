@@ -31,7 +31,7 @@ export function renderMermaidFences(md: MarkdownRenderer): void {
         ? '<summary lang="ja">Mermaid のソース</summary>'
         : "<summary>Mermaid source</summary>";
     return (
-      `<div class="mermaid-diagram" tabindex="0" v-pre>${svg}</div>\n` +
+      `<div class="mermaid-diagram" v-pre>${svg}</div>\n` +
       `<details class="mermaid-source">${summary}\n${code}</details>\n`
     );
   };
