@@ -75,8 +75,8 @@ export function prepareSite(
     write(siteRoot, `content/${locale}/index.md`, `# ${title}\n\n${landing}`);
   }
   write(siteRoot, "content/index.md", "# gitlode\n\n[English](/en/) · [日本語](/ja/)\n");
-  safeDirectory(siteRoot, ".vitepress");
-  for (const file of ["site.ts", "config.ts"])
+  safeDirectory(siteRoot, ".vitepress/theme");
+  for (const file of ["site.ts", "config.ts", "mermaid.ts", "mermaid.css", "theme/index.ts"])
     cpSync(join(root, "site/vitepress", file), join(siteRoot, ".vitepress", file));
   const report = {
     edition,
