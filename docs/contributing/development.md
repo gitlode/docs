@@ -65,7 +65,7 @@ copy displays a source-change notice. Other untranslated pages use English fallb
 `npm run site:build -- stable` or `-- next` creates a single-edition diagnostic build without
 version controls. Run the default build again to restore the complete preview. The complete
 artifact includes both editions/locales, an edition/language landing, 404 and `.nojekyll`.
-For the steps from a verified build to a hosted release, see [deployment and recovery](../operations/deployment.md#prepare-then-publish).
+For the steps from local review to a hosted release, see [deployment and recovery](../operations/deployment.md#publish-an-approved-revision).
 
 ## Code organization
 
@@ -190,8 +190,8 @@ for diagnosis.
 [Documentation validation](../../.github/workflows/ci.yml) runs on pushes to any branch and on
 PRs targeting `main`. Its **Test and Build** job provides the status check to require in the
 `main` ruleset. It acquires and stages the upstream inputs, builds all editions, validates the
-English and Japanese output, and runs bounded HTTP and search checks. A successful push run on
-`main` uploads the verified Pages candidate for review.
+English and Japanese output, and runs bounded HTTP and search checks. Use the
+[local preview](#site-builds-and-preview) for manual inspection of rendered pages during development.
 
 This split follows gitlode's separate workflows for CI and package release. Each workflow
 invokes the repository's commands for the checks and build it needs.
@@ -202,7 +202,7 @@ invokes the repository's commands for the checks and build it needs.
 `main` SHA. It checks that revision, runs the npm checks and builds and verifies the Pages
 artifact within the deployment run.
 Publication runs are serialized. Follow the [deployment procedure](../operations/deployment.md)
-for candidate review, publication, and recovery.
+for publication and recovery.
 
 ## Troubleshooting
 

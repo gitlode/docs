@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       publish_sha:
-        description: Approved full main commit SHA from the verified Pages candidate.
+        description: Approved full commit SHA of the main revision to publish.
         required: true
         type: string
 

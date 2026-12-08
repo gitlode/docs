@@ -42,7 +42,7 @@ final diff and merge the accepted change. The merge records the human review dec
 
 If the pin moves during review, compare the affected English file hashes at the new pin and
 recheck any originals that changed. Publish using the
-[GitHub Pages procedure](deployment.md#prepare-then-publish).
+[GitHub Pages procedure](deployment.md#publish-an-approved-revision).
 
 Use feedback from reviews to refine the agent instructions when a terminology or style decision
 recurs.
