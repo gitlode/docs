@@ -80,7 +80,7 @@ jobs:
         id: candidate
         run: node --experimental-strip-types src/cli/pages-candidate.ts
 
-      - name: Upload complete static site
+      - name: Upload documentation artifact
         uses: actions/upload-pages-artifact@v3
         with:
           name: ${{ steps.candidate.outputs.artifact_name }}

@@ -36,9 +36,10 @@ source hash differs from the edition's English file hash, the page displays a so
 A missing translation displays the English text with a fallback notice. See
 [translation operations](operations/translations.md).
 
-Stable and next are published together. Developers inspect rendered pages locally and CI
-verifies the site build automatically. A maintainer uses the manual deployment workflow to
-build, verify and publish the approved revision. See [deployment and recovery](operations/deployment.md).
+Stable and next are published together at `/docs/`. The product homepage at `/` links to each
+edition and language. Developers preview both sites locally and CI verifies their combined output.
+Maintainers use each site's manual workflow to publish an approved revision. See
+[deployment and recovery](operations/deployment.md).
 
 ## Preview the site locally
 
@@ -52,7 +53,7 @@ npm run site:build
 npm run preview
 ```
 
-Open the [local site](http://127.0.0.1:4173/docs/) and choose an edition and language.
+Open the [local homepage](http://127.0.0.1:4173/) and choose an edition and language.
 After changing configuration or a translation, stop the preview with Ctrl+C, rebuild and
 start it again. If you changed an upstream pin, run `npm run source:acquire` before
 rebuilding. For automated checks, see [development and validation](contributing/development.md#validation).

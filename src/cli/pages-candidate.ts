@@ -15,7 +15,7 @@ const manifest = read(join(build.staging, "manifest.json"));
 if (
   build.edition !== "all" ||
   build.root !== output ||
-  build.base !== "/docs/" ||
+  build.base !== "/" ||
   manifest.docsRevision !== GITHUB_SHA ||
   manifest.docsDirty !== false
 )
@@ -36,4 +36,4 @@ for (const edition of manifest.editions)
   );
 
 appendFileSync(GITHUB_STEP_SUMMARY, summary.join("\n") + "\n");
-appendFileSync(GITHUB_OUTPUT, `dist=${join(output, "dist")}\nartifact_name=${artifact}\n`);
+appendFileSync(GITHUB_OUTPUT, `dist=${join(output, "dist", "docs")}\nartifact_name=${artifact}\n`);

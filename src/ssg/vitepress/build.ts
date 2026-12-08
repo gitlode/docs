@@ -1,16 +1,25 @@
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, lstatSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  lstatSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 
 import { prepareContent } from "../../publishing/content.ts";
 import { parseSafeMarkdown } from "../../publishing/markdown.ts";
 import { loadSources, safeDirectory, stage } from "../../publishing/pipeline.ts";
+import type { Sources } from "../../publishing/pipeline.ts";
 import { startPreview, withPreviews } from "../../publishing/preview-server.ts";
 import { validateOutput } from "../../publishing/validate-output.ts";
 import { validateLocalization } from "./validate-localization.ts";
 import { validateRendering } from "./validate-rendering.ts";
-import { validateVersionNavigation } from "./validate-version.ts";
+import { validateCoverNavigation, validateVersionNavigation } from "./validate-version.ts";
 
 const root = resolve(import.meta.dirname, "../../..");
 function json<T>(path: string): T {
@@ -19,6 +28,46 @@ function json<T>(path: string): T {
 function write(directory: string, path: string, content: string) {
   if (dirname(path) !== ".") safeDirectory(directory, dirname(path));
   writeFileSync(join(directory, path), content, { flag: "wx" });
+}
+
+function runVitePress(siteRoot: string) {
+  execFileSync(
+    process.execPath,
+    [join(root, "node_modules/vitepress/bin/vitepress.js"), "build", siteRoot],
+    { cwd: root, stdio: "inherit" },
+  );
+}
+
+function renderCover(siteRoot: string, sources: Sources) {
+  const languages = [
+    ["en", "English"],
+    ["ja", "日本語"],
+  ] as const;
+  const actions = Object.values(sources.editions).flatMap(({ path, label }) =>
+    languages.map(([locale, language]) => ({
+      text: `${label} · ${language}`,
+      link: `/docs/${path}/${locale}/`,
+      target: "_self",
+    })),
+  );
+  write(siteRoot, "actions.json", JSON.stringify(actions));
+  const templates = join(root, "site/vitepress/cover");
+  cpSync(join(templates, "index.md"), join(siteRoot, "index.md"));
+  cpSync(join(templates, "config.ts"), join(safeDirectory(siteRoot, ".vitepress"), "config.ts"));
+  runVitePress(siteRoot);
+
+  const dist = join(siteRoot, "dist");
+  if (readdirSync(dist).some((name) => /^docs(?:\.html)?$/i.test(name)))
+    throw new Error("Homepage output overlaps the /docs/ project site.");
+  validateCoverNavigation(readFileSync(join(dist, "index.html"), "utf8"), actions);
+  validateOutput(dist, "/", [], true, new Set(actions.map(({ link }) => link)));
+  return dist;
+}
+
+export function buildCover() {
+  const sources = loadSources(root);
+  const output = mkdtempSync(join(safeDirectory(root, ".generated/previews"), "cover-"));
+  return renderCover(output, sources);
 }
 
 export function prepareSite(
@@ -98,11 +147,7 @@ export function prepareSite(
 function buildEdition(edition: string, options: { staging?: string; combined?: boolean } = {}) {
   const { output, report, navigation } = prepareSite(edition, options);
   const started = performance.now();
-  execFileSync(
-    process.execPath,
-    [join(root, "node_modules/vitepress/bin/vitepress.js"), "build", report.root],
-    { cwd: root, stdio: "inherit" },
-  );
+  runVitePress(report.root);
   const milliseconds = Math.round(performance.now() - started);
   const validation = options.combined
     ? undefined
@@ -150,20 +195,23 @@ export function buildSite(edition = "all") {
   const staging = stage(root, sources);
   const output = mkdtempSync(join(safeDirectory(root, ".generated/previews"), "combined-"));
   const dist = safeDirectory(output, "dist");
+  const cover = renderCover(safeDirectory(output, "cover"), sources);
+  cpSync(cover, dist, { recursive: true, errorOnExist: true, force: false });
+  const docs = safeDirectory(dist, "docs");
   const editions = Object.keys(sources.editions).map((name) =>
     buildEdition(name, { staging, combined: true }),
   );
-  const expected: string[] = [];
+  const expected = ["docs/"];
   const versionNavigation: ReturnType<typeof validateVersionNavigation>[] = [];
   for (const { report } of editions) {
-    cpSync(join(report.root, "dist"), join(dist, report.path), {
+    cpSync(join(report.root, "dist"), join(docs, report.path), {
       recursive: true,
       errorOnExist: true,
       force: false,
     });
     expected.push(
       ...["en/", "ja/", ...report.pages.map((p) => p.route)].map(
-        (route) => `${report.path}/${route}`,
+        (route) => `docs/${report.path}/${route}`,
       ),
     );
     for (const locale of ["en", "ja"] as const) {
@@ -174,7 +222,7 @@ export function buildSite(edition = "all") {
       for (const route of routes)
         versionNavigation.push(
           validateVersionNavigation(
-            readFileSync(join(dist, report.path, locale, route, "index.html"), "utf8"),
+            readFileSync(join(docs, report.path, locale, route, "index.html"), "utf8"),
             report.edition,
             locale,
             route,
@@ -184,7 +232,7 @@ export function buildSite(edition = "all") {
     }
   }
   write(
-    dist,
+    docs,
     "index.html",
     '<!doctype html><html lang="en"><meta charset="utf-8"><title>gitlode documentation</title><h1>gitlode documentation</h1>' +
       editions
@@ -195,15 +243,15 @@ export function buildSite(edition = "all") {
           ),
         )
         .join("") +
-      "</html>",
+      '<p><a href="/">gitlode home</a></p></html>',
   );
   write(
-    dist,
+    docs,
     "404.html",
     '<!doctype html><html lang="en"><meta charset="utf-8"><title>Not found</title><h1>Not found</h1><a href="/docs/">Documentation</a></html>',
   );
-  write(dist, ".nojekyll", "");
-  const validation = validateOutput(dist, "/docs/", expected);
+  write(docs, ".nojekyll", "");
+  const validation = validateOutput(dist, "/", expected);
   write(
     output,
     "build.json",
@@ -211,8 +259,8 @@ export function buildSite(edition = "all") {
       {
         edition: "all",
         root: output,
-        base: "/docs/",
-        entry: sources.editions[sources.defaultEdition ?? editions[0].report.edition].path + "/en/",
+        base: "/",
+        entry: "",
         staging,
         editions: editions.map(({ output, report }) => ({ output, ...report })),
         validation,
@@ -223,7 +271,7 @@ export function buildSite(edition = "all") {
     ),
   );
   selectPreview(output);
-  console.log(`Built complete documentation artifact: ${dist}`);
+  console.log(`Built complete site preview: ${dist}`);
   return output;
 }
 
@@ -255,23 +303,28 @@ export async function preview() {
 }
 export async function verifySite() {
   const config = previewConfiguration(0);
+  const probes: [string, number][] =
+    config.base === "/"
+      ? [
+          ["", 200],
+          ["docs/", 200],
+          ["not-found/", 404],
+        ]
+      : [];
+  for (const edition of config.editions) {
+    const prefix = edition.base.slice(config.base.length);
+    probes.push([`${prefix}en/`, 200], [`${prefix}ja/`, 200], [`${prefix}not-found/`, 404]);
+    for (const page of edition.pages) probes.push([prefix + page.route, 200]);
+  }
   await withPreviews([config], async ([server]) => {
     console.log("Owned verification port: " + server.port);
-    for (const edition of config.editions)
-      for (const [path, expected] of [
-        ["en/", 200],
-        ["ja/", 200],
-        ...edition.pages.map((page) => [page.route, 200] as const),
-        ["not-found/", 404],
-      ] as const) {
-        const url = server.url + edition.base.slice(config.base.length) + path;
-        const response = await fetch(url, {
-          signal: AbortSignal.timeout(5000),
-        });
-        await response.arrayBuffer();
-        if (response.status !== expected)
-          throw new Error(`Unexpected HTTP status ${response.status}: ${url}`);
-      }
+    for (const [path, expected] of probes) {
+      const url = server.url + path;
+      const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
+      await response.arrayBuffer();
+      if (response.status !== expected)
+        throw new Error(`Unexpected HTTP status ${response.status}: ${url}`);
+    }
     console.log("Verified: " + server.url);
   });
   console.log("Verification complete; all owned preview listeners and connections closed.");

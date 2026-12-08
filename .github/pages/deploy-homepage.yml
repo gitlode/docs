@@ -1,0 +1,81 @@
+# Copy this workflow to .github/workflows/deploy-homepage.yml in gitlode/gitlode.github.io.
+name: Deploy homepage
+
+on:
+  workflow_dispatch:
+    inputs:
+      docs_sha:
+        description: Reviewed full commit SHA from gitlode/docs main.
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-homepage
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fetch documentation source history
+        uses: actions/checkout@v4
+        with:
+          repository: gitlode/docs
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check out the reviewed revision
+        env:
+          DOCS_SHA: ${{ inputs.docs_sha }}
+        run: |
+          if [[ "$GITHUB_REPOSITORY" != gitlode/gitlode.github.io || "$GITHUB_REF" != refs/heads/main ]]; then
+            echo "::error::Run this workflow from main in gitlode/gitlode.github.io."
+            exit 1
+          fi
+          if [[ ! "$DOCS_SHA" =~ ^[a-f0-9]{40}$ ]] || ! git merge-base --is-ancestor "$DOCS_SHA" HEAD; then
+            echo "::error::Enter a full commit SHA from gitlode/docs main."
+            exit 1
+          fi
+          git checkout --detach "$DOCS_SHA"
+          echo "Homepage source: $DOCS_SHA" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - name: Install pinned npm version
+        run: npm install --global npm@11.11.0
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Build and validate homepage
+        id: cover
+        run: npm run cover:build
+
+      - name: Upload homepage artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ steps.cover.outputs.dist }}
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - name: Deploy homepage
+        id: pages
+        uses: actions/deploy-pages@v4

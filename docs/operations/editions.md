@@ -20,7 +20,8 @@ editions are assembled into a fresh artifact. Changing paths creates no redirect
 2. Run `npm run check`. Acquire the pins with `npm run source:acquire` if needed. For a new stable
    release, prepare the publication, navigation and translation changes in the source update PR.
 3. Run `npm run site:build`, `npm run site:verify` and `npm run search:verify`.
-   Review the landing page and version switch in both locales before release.
+   Review the homepage links and version switch in both locales before release. For changes to
+   edition paths or labels, follow the [homepage publication order](deployment.md#set-up-and-publish-the-homepage).
 
 Individual document routes follow the selected source paths. On an upstream move or rename,
 review selection, sidebar references and translation file paths together. Old document URLs may

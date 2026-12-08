@@ -2,7 +2,7 @@
 
 ## Developer overview
 
-The publishing system runs at build time. Its unit of input is a selected file at an edition's pinned Git commit. Its unit of deployment is one static directory containing **all** configured editions. GitHub Pages serves those files. Navigation and local search run in the browser using assets built for the selected edition.
+The publishing system runs at build time. Its unit of document input is a selected file at an edition's pinned Git commit. GitHub Pages serves the homepage at `/` from the `gitlode/gitlode.github.io` organization site and all configured editions at `/docs/` from the `gitlode/docs` project site. Navigation and local search in each edition run in the browser using assets built for that edition.
 
 For example, a selected `packages/gitlode/docs/usage.md` produces both `/docs/stable/en/usage/` and `/docs/stable/ja/usage/` when the edition path is `stable`. Both pages refer to the same upstream blob. The Japanese route exists even when its body comes from the English original. To trace that page through the code, start at [`buildSite`](../../src/ssg/vitepress/build.ts), then follow [`prepareContent`](../../src/publishing/content.ts) for the choice of body and route.
 
@@ -52,6 +52,7 @@ sequenceDiagram
     participant V as VitePress CLI
     B->>S: Stage all selected English files
     S-->>B: Directory containing manifest.json
+    B->>V: Build the homepage with links from the edition registry
     loop Each configured edition in sequence
         B->>E: Edition ID and shared staging directory
         E->>P: Prepare this edition for a combined build
@@ -63,13 +64,13 @@ sequenceDiagram
         E->>E: Check localization and rendering
         E-->>B: Edition build report
     end
-    B->>B: Copy edition outputs and check version navigation
-    B->>B: Write root landing page, 404 and .nojekyll
+    B->>B: Copy edition outputs under docs/ and check version navigation
+    B->>B: Write the documentation index, 404 and .nojekyll under docs/
     B->>B: Validate combined output and write build.json
     B->>B: Update preview.json
 ```
 
-`site:prepare` stops after generating one edition's inputs. A single-edition diagnostic build runs VitePress and validates its own output without cross-edition controls. It can become the local preview. Publication requires a combined build.
+`site:prepare` stops after generating one edition's inputs. A single-edition diagnostic build runs VitePress and validates its own output without cross-edition controls. It can become the local preview. Documentation publication requires a combined build. `cover:build` builds the homepage independently from its Markdown and the validated edition registry. The combined preview mounts its output at `/` and verifies the links to each edition. The `docs/` path belongs to the documentation project site.
 
 ### Verification and publication follow the build
 
@@ -82,7 +83,8 @@ fragments. Developers inspect rendered pages using the
 The manual deployment workflow requires the approved SHA to match its `main` revision. After
 building and verifying the site, the [candidate selector](../../src/cli/pages-candidate.ts)
 checks the combined report, base path and staging manifest, including the clean docs revision
-against the workflow SHA. The workflow uploads the selected `dist/` and publishes that run's artifact.
+against the workflow SHA. The workflow uploads the `dist/docs/` subtree and publishes that run's artifact.
+The organization site workflow builds and publishes only the homepage artifact from a reviewed `gitlode/docs` revision.
 See [deployment and recovery](../operations/deployment.md).
 
 ## Content model
@@ -149,7 +151,8 @@ All paths below are relative to `.generated/`. For a build failure, inspect the 
 | `staging/run-*/manifest.json`                                     | Staging completed. Written last, it records source paths, blob IDs, file hashes, edition pins, configuration hash and docs revision/dirty state. A partial directory can survive an interrupted run. |
 | `previews/run-*/inputs.json` and `previews/run-*/site/snapshots/` | Identify the route, canonical source, chosen render input and translation status before VitePress runs.                                                                                              |
 | `previews/run-*/build.json`                                       | Rendering and localization checks finished for one edition. Other editions or combined validation may still fail.                                                                                    |
-| `previews/combined-*/build.json` and `previews/combined-*/dist/`  | All editions were assembled in a fresh directory and combined-output checks passed. The report stays outside the public artifact.                                                                    |
+| `previews/combined-*/build.json` and `previews/combined-*/dist/`  | The homepage and editions were assembled in a fresh preview directory and combined-output checks passed. The report stays outside the public artifacts.                                              |
+| `previews/cover-*/dist/`                                          | The homepage artifact contains the cover and its assets. The standalone build checks the edition link markup and the combined build checks the destinations.                                         |
 | `preview.json`                                                    | Points preview and subsequent checks to the selected successful build. A build that fails before selection leaves the earlier pointer in place.                                                      |
 
 A failure in the later HTTP or search checks blocks the workflow upload or deployment. It does not roll back the local preview pointer, which was already written by the build. For deployed releases, the publish run and its verified source pins provide the [recovery reference](../operations/deployment.md#recover-a-release).

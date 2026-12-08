@@ -27,6 +27,25 @@ function text(node: HtmlNode): string {
   return "childNodes" in node ? node.childNodes.map(text).join("") : "";
 }
 
+/** Check that each homepage action opens the edition in the same tab as a separate page load. */
+export function validateCoverNavigation(html: string, actions: { text: string; link: string }[]) {
+  const buttons = elements(
+    parse(html),
+    (element) =>
+      element.tagName === "a" && attr(element, "class")?.split(/\s+/).includes("VPButton") === true,
+  );
+  if (
+    buttons.length !== actions.length ||
+    !buttons.every(
+      (button, index) =>
+        attr(button, "href") === actions[index].link &&
+        attr(button, "target") === "_self" &&
+        text(button).trim() === actions[index].text,
+    )
+  )
+    throw new Error("VitePress: invalid homepage edition navigation");
+}
+
 /** Check the standard theme's server-rendered header menu on each locale page. */
 export function validateVersionNavigation(
   html: string,

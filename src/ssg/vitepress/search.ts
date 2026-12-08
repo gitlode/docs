@@ -24,11 +24,12 @@ interface SearchEdition {
 }
 const build = JSON.parse(readFileSync(join(output, "build.json"), "utf8")) as {
   edition: string;
+  base: string;
   editions: SearchEdition[];
 };
-if (build.edition !== "all")
-  throw new Error("Search verification requires the complete site build.");
-const dist = join(output, "dist");
+if (build.edition !== "all" || build.base !== "/")
+  throw new Error("Run npm run site:build before verifying search.");
+const dist = join(output, "dist", "docs");
 const queries = [
   "profiling",
   "OpenTelemetry",
