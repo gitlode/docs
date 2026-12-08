@@ -1,4 +1,6 @@
+# Deployment workflow: builds, verifies, and publishes the approved main revision to GitHub Pages.
 name: Deploy documentation
+
 on:
   workflow_dispatch:
     inputs:
@@ -8,17 +10,17 @@ on:
         type: string
 
 permissions:
-  contents: read
+  contents: read # Required to check out the approved revision.
 
 concurrency:
   group: ${{ github.ref == 'refs/heads/main' && 'pages-main' || github.run_id }}
-  cancel-in-progress: false
+  cancel-in-progress: false # Let a running publication finish.
 
 jobs:
   check-revision:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions: {}
+    permissions: {} # The SHA check uses only workflow metadata.
     steps:
       - name: Check approved main revision
         env:
@@ -31,15 +33,44 @@ jobs:
 
   prepare:
     needs: check-revision
-    uses: ./.github/workflows/ci.yml
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      artifact_name: ${{ steps.candidate.outputs.artifact_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }} # Build the revision verified by check-revision.
+          persist-credentials: false # Keep checkout credentials out of build steps.
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm install --global npm@11.11.0
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - run: npm run source:acquire
+      - run: npm run content:stage
+      - run: npm run site:build
+      - run: npm run site:verify
+      - run: npm run search:verify
+      - name: Identify the verified Pages candidate
+        id: candidate
+        run: node --experimental-strip-types src/cli/pages-candidate.ts
+      - name: Upload complete static site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          name: ${{ steps.candidate.outputs.artifact_name }}
+          path: ${{ steps.candidate.outputs.dist }}
+          retention-days: 7
 
   deploy:
-    needs: prepare
+    needs: prepare # Use the artifact verified in this workflow run.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
-      pages: write
-      id-token: write
+      pages: write # Required to publish the Pages artifact.
+      id-token: write # Required for Pages to verify the deployment source.
     environment:
       name: github-pages
       url: ${{ steps.pages.outputs.page_url }}

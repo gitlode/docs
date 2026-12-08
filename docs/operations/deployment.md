@@ -1,13 +1,13 @@
 # Publish and recover the Pages site
 
-The owner authorizes the first production launch. A maintainer prepares a candidate with
-[Documentation validation](../../.github/workflows/ci.yml) on `main` and publishes the approved
-revision with [Deploy documentation](../../.github/workflows/deploy.yml). The deployment job
-uses the `github-pages` environment and holds the Pages and OIDC write permissions.
+The owner authorizes the first production launch. A push to `main` prepares a candidate through
+[Documentation validation](../../.github/workflows/ci.yml). A maintainer uses
+[Deploy documentation](../../.github/workflows/deploy.yml) to publish the approved revision.
+The deployment job uses the `github-pages` environment and holds the Pages and OIDC write permissions.
 
 ## Before the first launch
 
-1. Review the production changes, wait for the PR checks and squash merge into `main`.
+1. Review the production changes, wait for the **Test and Build** PR check and squash merge into `main`.
    Record the **full main commit SHA** after the merge.
 2. In [Settings → Pages](https://github.com/gitlode/docs/settings/pages), confirm the
    publishing source is **GitHub Actions** and the custom domain is empty. The expected
@@ -20,17 +20,19 @@ uses the `github-pages` environment and holds the Pages and OIDC write permissio
 ## Prepare, then publish
 
 1. Open [Actions → Documentation validation](https://github.com/gitlode/docs/actions/workflows/ci.yml).
-   Select **Run workflow** and branch **main**. The run builds
-   every configured edition, validates links, localization, loopback HTTP and search, then
-   uploads only the combined static `dist/` as a Pages artifact for seven days.
+   Find the push run for the current **main** SHA. The run builds every configured edition,
+   validates links, localization, loopback HTTP and search, then uploads the combined static
+   `dist/` as a Pages artifact for seven days.
 2. Check that validation and upload succeeded. Read the **Verified
    Pages candidate** summary for the docs SHA, artifact name, edition refs, pins and counts.
    For a blocked upload, check the run log and repository or organization policy permitting
    `actions/upload-pages-artifact` and its dependency `actions/upload-artifact`.
+   To refresh an expired artifact, use **Re-run all jobs** on the push run while it remains
+   [eligible for reruns](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs).
 3. After owner approval, open [Actions → Deploy documentation](https://github.com/gitlode/docs/actions/workflows/deploy.yml).
    Select **Run workflow**, branch **main**, and paste the full docs SHA into the required
-   **publish_sha** field. This run calls the validation workflow to rebuild and verify the
-   approved inputs, then deploys its own complete artifact. If main has moved, prepare and
+   **publish_sha** field. This run rebuilds and verifies the approved inputs and deploys its
+   own complete artifact. If main has moved, prepare and
    review the new SHA first.
    Wait for any configured environment approval and the deploy job. For a permission failure,
    check the environment branch rule, Pages source, and whether `actions/deploy-pages` is

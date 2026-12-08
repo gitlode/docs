@@ -33,8 +33,8 @@ coordinates the build and fills gaps in VitePress as simple as possible.
 | [VitePress adapter](../../src/ssg/vitepress/)                                        | Consume prepared pages, generate renderer inputs, invoke VitePress and assemble edition outputs. Own checks that depend on theme markup, version controls or the search index format. |
 | [Site configuration](../../site/vitepress/)                                          | Configures the VitePress default theme, including language controls, fallback markup and edition navigation. The adapter copies these trusted files into each build root.             |
 | [Publication CLI](../../src/publishing/cli.ts) and [site CLI](../../src/cli/site.ts) | Dispatch acquisition, staging and translation transfer to publication services, and preparation, build, preview and HTTP verification to the adapter.                                 |
-| [Validation workflow](../../.github/workflows/ci.yml)                                | Run the site checks and upload a combined Pages candidate for manual `main` runs.                                                                                                     |
-| [Deployment workflow](../../.github/workflows/deploy.yml)                            | Check the approved revision, call the validation workflow and publish its artifact. The deploy job holds Pages and OIDC write permissions.                                            |
+| [Validation workflow](../../.github/workflows/ci.yml)                                | Run the site checks and upload a combined Pages candidate on pushes to `main`.                                                                                                        |
+| [Deployment workflow](../../.github/workflows/deploy.yml)                            | Check the approved revision, build and verify the site, and publish that run's artifact. The deploy job holds Pages and OIDC write permissions.                                       |
 
 ## Build execution
 
@@ -75,11 +75,12 @@ sequenceDiagram
 
 HTTP and search verification are separate commands that read the selected build. HTTP probes serve the static files on loopback and check document, landing and missing-page responses. Search verification serves the built index assets, queries the indexes and checks result paths and fragments. These commands run after the build in CI.
 
-A manual validation run from `main` prepares a Pages candidate. The [candidate selector](../../src/cli/pages-candidate.ts)
-checks the combined report, base path and staging manifest, including the clean docs revision against
-the workflow SHA. It selects the combined `dist/` for upload. The separate deployment workflow
-requires the approved SHA to match its `main` revision. It calls the same validation workflow and
-publishes the artifact built and verified in the deployment run. See [deployment and recovery](../operations/deployment.md).
+A successful validation run triggered by a push to `main` prepares a Pages candidate. The
+[candidate selector](../../src/cli/pages-candidate.ts) checks the combined report, base path and
+staging manifest, including the clean docs revision against the workflow SHA. It selects the
+combined `dist/` for upload. The deployment workflow requires the approved SHA to match its
+`main` revision. It runs the build and verification commands and publishes the artifact from
+that deployment run. See [deployment and recovery](../operations/deployment.md).
 
 ## Content model
 

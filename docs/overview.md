@@ -36,9 +36,9 @@ source hash differs from the edition's English file hash, the page displays a so
 A missing translation displays the English text with a fallback notice. See
 [translation operations](operations/translations.md).
 
-Stable and next are published together. A maintainer prepares a candidate in the validation
-workflow, then uses the deployment workflow to rebuild, verify and publish the reviewed
-revision. See [deployment and recovery](operations/deployment.md).
+Stable and next are published together. The validation workflow builds a review candidate
+on pushes to `main`. A maintainer uses the manual deployment workflow to rebuild, verify and
+publish the reviewed revision. See [deployment and recovery](operations/deployment.md).
 
 ## Preview the site locally
 

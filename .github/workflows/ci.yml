@@ -1,35 +1,24 @@
+# CI workflow: tests the documentation pipeline, builds the site, and verifies the output.
 name: Documentation validation
+
 on:
-  pull_request:
   push:
-    branches: [main]
-  workflow_dispatch:
-  workflow_call:
-    outputs:
-      artifact_name:
-        description: Name of the verified Pages artifact uploaded for a manual main run.
-        value: ${{ jobs.validate.outputs.artifact_name }}
+    branches: ["**"] # Include topic branches with slashes in their names.
+  pull_request:
+    branches: [main] # Run PR checks for the protected target branch.
 
 permissions:
-  contents: read
+  contents: read # Required to check out the repository.
 
 jobs:
-  validate:
+  test-and-build:
+    name: Test and Build
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    outputs:
-      artifact_name: ${{ steps.candidate.outputs.artifact_name }}
     steps:
-      - name: Check manual candidate branch
-        if: github.event_name == 'workflow_dispatch'
-        run: |
-          if [[ "$GITHUB_REF" != refs/heads/main ]]; then
-            echo "::error::Choose main to prepare a Pages candidate."
-            exit 1
-          fi
       - uses: actions/checkout@v4
         with:
-          persist-credentials: false
+          persist-credentials: false # Keep checkout credentials out of build steps.
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
@@ -42,12 +31,15 @@ jobs:
       - run: npm run site:build
       - run: npm run site:verify
       - run: npm run search:verify
-      - name: Identify the verified Pages candidate
+      - name: Select the verified Pages candidate on main
         id: candidate
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-        run: node --experimental-strip-types src/cli/pages-candidate.ts
+        if: github.event_name == 'push' # Candidate review uses the pushed revision.
+        run: |
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            node --experimental-strip-types src/cli/pages-candidate.ts
+          fi
       - name: Upload complete static site
-        if: steps.candidate.outcome == 'success'
+        if: steps.candidate.outputs.artifact_name != '' # A verified main build supplies the artifact.
         uses: actions/upload-pages-artifact@v3
         with:
           name: ${{ steps.candidate.outputs.artifact_name }}

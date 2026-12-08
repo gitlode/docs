@@ -187,17 +187,20 @@ symlink blobs, output path containment, translation replacement and recovery, Ma
 route/link rewriting, and built HTML validation failures. Generated test fixtures remain ignored
 for diagnosis.
 
-[Documentation validation](../../.github/workflows/ci.yml) runs these checks on PRs and pushes to
-`main`. It acquires and stages the upstream inputs, builds all editions, validates the English
-and Japanese output, and runs bounded HTTP and search checks. A manual `main` run also uploads
-the verified Pages candidate.
+[Documentation validation](../../.github/workflows/ci.yml) runs on pushes to any branch and on
+PRs targeting `main`. Its **Test and Build** job provides the status check to require in the
+`main` ruleset. It acquires and stages the upstream inputs, builds all editions, validates the
+English and Japanese output, and runs bounded HTTP and search checks. A successful push run on
+`main` uploads the verified Pages candidate for review.
 
-This split follows gitlode's separate workflows for CI and package release.
+This split follows gitlode's separate workflows for CI and package release. Each workflow
+invokes the repository's commands for the checks and build it needs.
 ([CI](https://github.com/gitlode/gitlode/blob/745d3d553e7ddbea430993602ddaa36fe816dfc4/.github/workflows/ci.yml),
 [Release](https://github.com/gitlode/gitlode/blob/745d3d553e7ddbea430993602ddaa36fe816dfc4/.github/workflows/release.yml))
 
 [Deploy documentation](../../.github/workflows/deploy.yml) uses manual dispatch with an approved
-`main` SHA and calls `ci.yml` at that revision to build and verify its own Pages artifact.
+`main` SHA. It checks that revision, runs the npm checks and builds and verifies the Pages
+artifact within the deployment run.
 Publication runs are serialized. Follow the [deployment procedure](../operations/deployment.md)
 for candidate review, publication, and recovery.
 
