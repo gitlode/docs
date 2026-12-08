@@ -12,6 +12,14 @@ const currentVersion = site.versions[site.edition];
 
 export default defineConfig({
   themeConfig: {
+    // Load the shared landing page outside the edition's VitePress router.
+    logoLink: {
+      link: site.combined ? "/docs/" : "https://gitlode.github.io/docs/",
+      target: "_self",
+    },
+    socialLinks: [
+      { icon: "github", link: "https://github.com/gitlode/gitlode", ariaLabel: "GitHub" },
+    ],
     search: { provider: "local" },
   },
   title: "gitlode",
