@@ -17,7 +17,7 @@ The following homes contain maintained knowledge for development and operation:
 - [Translation operations](operations/translations.md): maintain Japanese translations and replace a destination edition's translations when preparing a release.
 - The [agent translation instructions](agents/translation.md) explain how to prepare Japanese translation PRs for human review.
 - [Edition operations](operations/editions.md): update edition labels, public paths and pinned inputs.
-- [Deployment and recovery](operations/deployment.md): prepare a Pages candidate, publish an approved revision, verify HTTPS and recover a release.
+- [Deployment and recovery](operations/deployment.md): publish an approved revision, verify HTTPS and recover a release.
 - [Development](contributing/development.md): supported workflows, tooling, and maintenance procedures.
 
 Durable documents describe the current system and explicitly distinguish unimplemented proposals.

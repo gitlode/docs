@@ -36,9 +36,9 @@ source hash differs from the edition's English file hash, the page displays a so
 A missing translation displays the English text with a fallback notice. See
 [translation operations](operations/translations.md).
 
-Stable and next are published together. A maintainer can prepare a release candidate on
-GitHub Actions, then publish the reviewed revision in a separate manual run that rebuilds
-and verifies the site. See [deployment and recovery](operations/deployment.md).
+Stable and next are published together. Developers inspect rendered pages locally and CI
+verifies the site build automatically. A maintainer uses the manual deployment workflow to
+build, verify and publish the approved revision. See [deployment and recovery](operations/deployment.md).
 
 ## Preview the site locally
 
@@ -65,6 +65,6 @@ rebuilding. For automated checks, see [development and validation](contributing/
 | `translations/ja/`   | Japanese Markdown with frontmatter recording the checked English source hash.                                                                                                             |
 | `src/` and `test/`   | The publishing pipeline, build commands and their tests. See the [architecture](design/architecture.md).                                                                                  |
 | `site/vitepress/`    | The VitePress configuration and Vue theme used to render the site.                                                                                                                        |
-| `.github/workflows/` | The GitHub Actions workflow that validates changes and publishes the site.                                                                                                                |
+| `.github/workflows/` | The GitHub Actions workflows for validation and publication.                                                                                                                              |
 | `.generated/`        | Local copies of upstream sources, intermediate files and built previews. The build tools create these files and Git ignores them.                                                         |
 | `docs/`              | Guides for developing and operating the documentation system. See the [documentation index](README.md).                                                                                   |

@@ -36,7 +36,7 @@ Use a regular pull request in `gitlode/docs` for each source update.
   those changes are ready for readers. One PR can include several related changes.
 
 The maintainer selects the pin and opens the PR manually. The existing read-only
-[validation workflow](../../.github/workflows/docs.yml) checks the proposed revision,
+[validation workflow](../../.github/workflows/ci.yml) checks the proposed revision,
 builds the site and verifies HTTP responses and search. Revisit automated PR creation or
 cross-repository triggers if experience with this workflow shows a need.
 
@@ -55,11 +55,10 @@ cross-repository triggers if experience with this workflow shows a need.
    resolved commit, and the canonical file hashes. In the combined build report, inspect the
    Japanese page statuses and verify both editions. Report any new fallbacks or source-change
    notices so the maintainer can follow up using the [translation review procedure](translations.md#add-or-correct-a-translation).
-4. Record the tested docs revision and validation run in the PR. If the candidate fails,
+4. Record the tested docs revision and validation run in the PR. If validation fails,
    correct it and rebuild the complete site. The local preview pointer can still identify an
    earlier successful build. Successful HTTP or search checks against that preview do not
-   validate the failed revision. Only a successful build from the candidate revision supplies
-   a candidate artifact.
+   validate the failed revision.
 
 ## Register an edition
 
