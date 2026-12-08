@@ -56,6 +56,10 @@ Stop with Ctrl+C. The preview server serves built static files on loopback; it d
 VitePress development server or watch files. Rebuild after changes. The preview port is fixed;
 stop an existing preview before starting another on port 4173.
 
+The `gitlode` title in the header opens the shared `/docs/` landing page in the combined preview
+and the published documentation home in a single-edition preview. The GitHub icon opens the
+gitlode product repository.
+
 The language selector switches the current page. The header dropdown shows the current edition
 and lists the editions from `config/editions.json`. Its links preserve the current
 locale and open the target edition home with a full reload, without retaining the current document
