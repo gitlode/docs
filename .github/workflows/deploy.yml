@@ -21,6 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {} # The SHA check uses only workflow metadata.
+
     steps:
       - name: Check approved main revision
         env:
@@ -37,36 +38,48 @@ jobs:
     timeout-minutes: 15
     outputs:
       artifact_name: ${{ steps.candidate.outputs.artifact_name }}
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }} # Build the revision verified by check-revision.
           persist-credentials: false # Keep checkout credentials out of build steps.
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
           cache: npm
+
       - name: Install pinned npm version
         run: npm install --global npm@11.11.0
+
       - name: Install dependencies
         run: npm ci --ignore-scripts
+
       - name: Run code checks and tests
         run: npm run check
+
       - name: Fetch pinned documentation sources
         run: npm run source:acquire
+
       - name: Stage selected documents
         run: npm run content:stage
+
       - name: Build documentation site
         run: npm run site:build
+
       - name: Verify site over HTTP
         run: npm run site:verify
+
       - name: Verify local search
         run: npm run search:verify
+
       - name: Identify the verified Pages candidate
         id: candidate
         run: node --experimental-strip-types src/cli/pages-candidate.ts
+
       - name: Upload complete static site
         uses: actions/upload-pages-artifact@v3
         with:
@@ -84,6 +97,7 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.pages.outputs.page_url }}
+
     steps:
       - name: Deploy approved Pages artifact
         id: pages
