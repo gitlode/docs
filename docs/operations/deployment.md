@@ -1,12 +1,37 @@
-# Publish and recover the Pages site
+# Publish and recover the Pages sites
 
-The owner authorizes the first production launch. Review rendered pages with the
-[local preview](../contributing/development.md#site-builds-and-preview) during development and use
-the CI results when reviewing a PR. A maintainer uses [Deploy documentation](../../.github/workflows/deploy.yml)
-to publish the approved revision. The deployment job uses the `github-pages` environment and holds
-the Pages and OIDC write permissions.
+The product homepage at `https://gitlode.github.io/` is the organization site. The documentation at
+`https://gitlode.github.io/docs/` is the `gitlode/docs` project site. Review both in the
+[local preview](../contributing/development.md#site-builds-and-preview) and use the CI results to
+review the PR. Each site's deployment job uses its repository's `github-pages` environment and
+holds the Pages and OIDC write permissions.
+
+## Set up and publish the homepage
+
+1. Merge the reviewed change to `gitlode/docs` and record its full `main` commit SHA after CI passes.
+   For the first homepage release, confirm the edition links already resolve under the hosted `/docs/`.
+2. The organization owner creates the public `gitlode/gitlode.github.io` repository or prepares
+   its existing `main` branch. In **Settings → Pages → Build and deployment**, choose **GitHub Actions**.
+3. Copy the [homepage workflow template](../../.github/pages/deploy-homepage.yml) to
+   `.github/workflows/deploy-homepage.yml` on `main` in `gitlode/gitlode.github.io`. The workflow
+   builds the homepage from the supplied `gitlode/docs` revision and deploys it using the organization
+   site's Pages permissions.
+4. On the organization site repository, open **Actions → Deploy homepage → Run workflow**. Select
+   `main`, enter the approved `gitlode/docs` commit as `docs_sha` and run it. After deployment, open
+   `https://gitlode.github.io/` and follow each edition and language link. Record the workflow run
+   and source SHA.
+5. After the homepage is live, [publish the documentation revision](#publish-an-approved-revision)
+   that points the `gitlode` header title to `/`. Confirm the title opens the homepage from an edition.
+
+For later edition path changes, publish the destination pages first, then run **Deploy homepage**
+with the corresponding source SHA and verify the links again. For a homepage-only change, run
+**Deploy homepage** with the approved revision. Recover the homepage by dispatching the workflow
+with a previous verified `gitlode/docs` SHA and checking its edition links against the live `/docs/`.
 
 ## Before the first launch
+
+The owner authorizes the first documentation launch. A maintainer uses
+[Deploy documentation](../../.github/workflows/deploy.yml) to publish the approved revision.
 
 1. Review the production changes, wait for the **Test and Build** PR check and squash merge into `main`.
    Record the **full main commit SHA** after the merge.
@@ -25,8 +50,8 @@ the Pages and OIDC write permissions.
 2. After owner approval, open [Actions → Deploy documentation](https://github.com/gitlode/docs/actions/workflows/deploy.yml).
    Select **Run workflow**, branch **main**, and paste the full docs SHA into the required
    **publish_sha** field. This run builds and verifies the approved revision, uploads the
-   combined static `dist/` and deploys that artifact. If `main` has moved, review the new
-   revision before dispatching again.
+   documentation artifact from `dist/docs/` and deploys it at `/docs/`. If `main` has moved, review
+   the new revision before dispatching again.
    Wait for any configured environment approval and the deploy job. For a permission failure,
    check the environment branch rule, Pages source, and whether `actions/deploy-pages` is
    allowed. A repository-wide writable token or a personal token is unnecessary.
@@ -39,7 +64,8 @@ the Pages and OIDC write permissions.
 
 Start at the deploy job's environment URL. Open the following directly over HTTPS and refresh:
 
-- `/docs/` and every configured edition's English and Japanese home. Check the version switch
+- `/docs/` and every configured edition's English and Japanese home. Open the homepage from the
+  `gitlode` header title. Check the version switch
   preserves the language, the language switch preserves the document, and styling and scripts load.
 - A nested page such as `/docs/stable/en/design/plugins/`. Follow a heading link and reload
   with its fragment. On a document page, compare its canonical link's commit with the run summary.

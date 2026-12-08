@@ -41,24 +41,24 @@ starting it, and use Ctrl+C in its terminal when finished.
 ## Site builds and preview
 
 `npm run site:prepare` creates trusted VitePress inputs for the default edition (currently `next`) without building a site.
-`npm run site:build` builds all configured editions by default, then prints a unique
-`.generated/previews/combined-*/dist` complete artifact mounted at `/docs/`. The edition builds share
-one upstream staging manifest. Each edition retains its own report: `inputs.json` records source
-and translation provenance; `build.json` adds output checks and measurements. A failed build does
+`npm run site:build` builds the homepage and all configured editions, then prints a unique
+`.generated/previews/combined-*/dist` preview directory mounted at `/`. Its `docs/` subtree is the
+artifact published to the `/docs/` project site. The edition builds share one upstream staging
+manifest. Each edition retains its own report. `inputs.json` records source and translation
+provenance. `build.json` adds output checks and measurements. A failed build does
 not replace the `.generated/preview.json` pointer to the last successful build.
 
 ```sh
 npm run preview
 ```
 
-Open `http://127.0.0.1:4173/docs/next/en/` or `http://127.0.0.1:4173/docs/next/ja/`.
+Open `http://127.0.0.1:4173/` and follow an edition and language link.
 Stop with Ctrl+C. The preview server serves built static files on loopback; it does not run the
 VitePress development server or watch files. Rebuild after changes. The preview port is fixed;
 stop an existing preview before starting another on port 4173.
 
-The `gitlode` title in the header opens the shared `/docs/` landing page in the combined preview
-and the published documentation home in a single-edition preview. The GitHub icon opens the
-gitlode product repository.
+The `gitlode` title in the header opens `/` in the combined preview and the published homepage in
+a single-edition preview. The GitHub icon opens the gitlode product repository.
 
 The language selector switches the current page. The header dropdown shows the current edition
 and lists the editions from `config/editions.json`. Its links preserve the current
@@ -67,9 +67,12 @@ or fragment. The Japanese Profiling Guide matches the pinned next source. Its st
 copy displays a source-change notice. Other untranslated pages use English fallback.
 
 `npm run site:build -- stable` or `-- next` creates a single-edition diagnostic build without
-version controls. Run the default build again to restore the complete preview. The complete
-artifact includes both editions/locales, an edition/language landing, 404 and `.nojekyll`.
-For the steps from local review to a hosted release, see [deployment and recovery](../operations/deployment.md#publish-an-approved-revision).
+version controls. Run the default build again to restore the complete preview.
+
+`npm run cover:build` builds and validates a standalone homepage artifact under
+`.generated/previews/cover-*/dist` using the configured edition paths and labels. It can run before
+upstream source acquisition. Use `site:build` for same-origin checks of the homepage and edition links.
+See [deployment and recovery](../operations/deployment.md) for both hosted releases.
 
 ## Code organization
 
@@ -84,8 +87,9 @@ Do not import VitePress into the publication domain. See [architecture](../desig
 ## Verification process lifecycle
 
 For automated HTTP checks, use `npm run site:verify` after building. It starts a static
-server inside one Node process on an OS-assigned port, checks representative responses with
-five-second request timeouts, and closes all owned listeners and connections in `finally`.
+server inside one Node process on an OS-assigned port, checks the homepage, documentation index
+and edition responses with five-second request timeouts, and closes all owned listeners and
+connections in `finally`.
 It does not compete for the developer's fixed port 4173. The reusable server utility also handles
 partial startup failures. Regression tests confirm ports can be rebound after successful
 checks, failed checks, and partial startup failures; unrelated listeners are left alone.

@@ -24,6 +24,7 @@
     "search:verify": "node --experimental-strip-types src/ssg/vitepress/search.ts",
     "site:prepare": "node --experimental-strip-types src/cli/site.ts prepare",
     "site:build": "node --experimental-strip-types src/cli/site.ts build",
+    "cover:build": "node --experimental-strip-types src/cli/site.ts cover",
     "site:verify": "node --experimental-strip-types src/cli/site.ts verify",
     "preview": "node --experimental-strip-types src/cli/site.ts preview"
   },

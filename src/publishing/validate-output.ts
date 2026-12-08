@@ -5,6 +5,7 @@ import { parse } from "parse5";
 import type { DefaultTreeAdapterMap } from "parse5";
 
 interface Reference {
+  tag: string;
   attribute: "href" | "src";
   value: string;
 }
@@ -29,7 +30,8 @@ function inspectHtml(content: string): HtmlInfo {
       if (node.tagName === "h1") info.h1Count++;
       for (const { name, value } of node.attrs) {
         if (name === "id" || (node.tagName === "a" && name === "name")) info.ids.add(value);
-        if (name === "href" || name === "src") info.references.push({ attribute: name, value });
+        if (name === "href" || name === "src")
+          info.references.push({ tag: node.tagName, attribute: name, value });
       }
     }
     if ("childNodes" in node) for (const child of node.childNodes) visit(child);
@@ -38,12 +40,13 @@ function inspectHtml(content: string): HtmlInfo {
   return info;
 }
 
-/** Validate static output at its intended mounted base, without fetching external URLs. */
+/** Validate static output at its mounted base. A standalone artifact can name exact links to sibling sites. */
 export function validateOutput(
   siteRoot: string,
   base: string,
   expectedRoutes: string[],
   requireRoot = true,
+  linkedSitePaths?: ReadonlySet<string>,
 ): OutputStatistics {
   if (!/^\/(?:[A-Za-z0-9_-]+\/)*$/.test(base)) throw new Error(`Invalid site base: ${base}`);
   const root = resolve(siteRoot);
@@ -111,6 +114,13 @@ export function validateOutput(
       ) {
         throw new Error(`Unsafe local path in ${file}: ${value}`);
       }
+      if (
+        reference.tag === "a" &&
+        reference.attribute === "href" &&
+        value === pathname &&
+        linkedSitePaths?.has(pathname)
+      )
+        continue;
       if (!pathname.startsWith(base))
         throw new Error(`Local URL escapes site base ${base} in ${file}: ${value}`);
       const relative = pathname.slice(base.length);

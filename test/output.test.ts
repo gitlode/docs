@@ -51,6 +51,24 @@ test("root-relative links cannot escape a nested deployment base", () => {
   assert.throws(() => validateOutput(root, base, ["guide/"]), /escapes site base/);
 });
 
+test("standalone output can link to exact paths in a sibling deployment", () => {
+  const target = "/docs/stable/en/";
+  const linkedSitePaths = new Set([target]);
+  const { root, write } = fixture(`<a href="${target}">Stable</a>`);
+  assert.equal(validateOutput(root, base, ["guide/"], true, linkedSitePaths).localLinks, 3);
+
+  write("index.html", `<h1>Home</h1><a href="${target}#example">Fragment</a>`);
+  assert.throws(
+    () => validateOutput(root, base, ["guide/"], true, linkedSitePaths),
+    /escapes site base/,
+  );
+  write("index.html", `<h1>Home</h1><script src="${target}"></script>`);
+  assert.throws(
+    () => validateOutput(root, base, ["guide/"], true, linkedSitePaths),
+    /escapes site base/,
+  );
+});
+
 test("excluded content fails even when it is not linked", () => {
   const { root, write } = fixture();
   write("handoff/index.html", "<h1>Excluded</h1>");
