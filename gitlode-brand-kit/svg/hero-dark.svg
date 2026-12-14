@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <clipPath id="silhouette"><path d="M431,58.7 L159.6,135 L101.6,196 L76,240 L39.3,272 L14.2,360 L39,415.7 L40,416.3 L73.3,442 L77,443.5 L120,445.6 L172,442.5 L200,442.6 L254,453.2 L328,453.2 L380,432.9 L454,422.3 L462,417.3 L466.2,413 L471.4,404 L496.2,310 L484.5,242 L486.5,212 L495.4,156 L483,122.8 L471.2,86 L466.8,70 Z"/></clipPath>
+    <mask id="seam" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><path fill="#fff" d="M29.8,425.99 74,384 150,326 218,300 312.419,260 348,221 405,153 491.06,65.9 498.6,108.04 431,172 373,242 439.12,254 498.114,238.4 503.04,269.75 420.88,286 351,272 296.249,309 215,343 163,365 108,410 62.89,451.6Z"/></mask>
+    <filter id="cast-shadow" filterUnits="userSpaceOnUse" x="-16" y="0" width="552" height="512" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+  </defs>
+  <g clip-path="url(#silhouette)">
+    <path id="rock-front" fill="#6B8490" d="M0,0 512,0 512,512 0,512Z"/>
+    <path id="rock-top" fill="#C1CECC" d="M0,0 512,0 512,96.72 0,244.176Z"/>
+    <path id="rock-shoulder" fill="#97ABAD" d="M0,0 47.365,0 202,186 10.056,512 0,512Z"/>
+    <path id="rock-left" fill="#829CA1" d="M139,293 212,512 0,512 0,176.063Z"/>
+    <path id="rock-right" fill="#4D6573" d="M512,41.472 512,512 229.259,512 351,143.088Z"/>
+    <path id="rock-side" fill="#394F5D" d="M512,126.14 512,512 292.06,512Z"/>
+    <path id="rock-bottom" fill="#465E6B" d="M391.159,512 106.687,512 173.363,396.088 268.557,392.915 348.718,412.6Z"/>
+    <path id="rock-base" fill="#5D7783" d="M167.903,405.579 167.972,379.917 286,340.058 367.454,379.73 357.042,432.094Z"/>
+    <g id="copper" mask="url(#seam)">
+      <path id="vein-front" fill="#ED984C" d="M0,0 512,0 512,512 0,512Z"/>
+      <path id="upper-shadow" d="M8.8,445.94 29.8,425.99 74,384 150,326 218,300 312.419,260 348,221 405,153 491.06,65.9 506,50.78 V-18 H-16 V460Z M373,242 439.12,254 498.114,238.4 514,234.2 514,198 416,205 385,231Z" transform="translate(2.25 5.75)" fill="#48291F" fill-opacity=".65" filter="url(#cast-shadow)"/>
+    </g>
+  </g>
+</svg>
