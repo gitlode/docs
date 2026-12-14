@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 
 import { defineConfig } from "vitepress";
 
+import { brandHead, brandLogo } from "./brand.ts";
 import { renderMermaidFences } from "./mermaid.ts";
 import type { PreviewSite } from "./site.ts";
 
@@ -12,6 +13,7 @@ const currentVersion = site.versions[site.edition];
 
 export default defineConfig({
   themeConfig: {
+    logo: brandLogo,
     // Load the homepage outside the edition's VitePress router.
     logoLink: {
       link: site.combined ? "/" : "https://gitlode.github.io/",
@@ -28,7 +30,10 @@ export default defineConfig({
   srcDir: "content",
   outDir: resolve(root, "dist"),
   cleanUrls: true,
-  head: [["style", {}, readFileSync(resolve(import.meta.dirname, "mermaid.css"), "utf8")]],
+  head: [
+    ...brandHead(site.base),
+    ["style", {}, readFileSync(resolve(import.meta.dirname, "mermaid.css"), "utf8")],
+  ],
   markdown: {
     html: false,
     attrs: false,
