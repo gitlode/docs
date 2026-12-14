@@ -1,0 +1,12 @@
+// Merge these fields into the existing defineConfig() in site/vitepress/cover/config.ts.
+head: [
+  ["link", { rel: "icon", type: "image/x-icon", href: "/brand/favicon.ico" }],
+  ["link", { rel: "icon", type: "image/svg+xml", sizes: "any", href: "/brand/favicon.svg" }],
+],
+themeConfig: {
+  logo: {
+    light: "/brand/mono-light.svg",
+    dark: "/brand/mono-dark.svg",
+    alt: "",
+  },
+},

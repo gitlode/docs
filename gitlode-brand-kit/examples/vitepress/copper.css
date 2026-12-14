@@ -1,0 +1,16 @@
+.VPHomeHero {
+  --vp-home-hero-name-color: #ad490f;
+  --vp-button-brand-bg: #a94810;
+  --vp-button-brand-hover-bg: #8a380d;
+  --vp-button-brand-active-bg: var(--vp-button-brand-hover-bg);
+  --vp-button-brand-text: #fff;
+  --vp-button-brand-hover-text: var(--vp-button-brand-text);
+  --vp-button-brand-active-text: var(--vp-button-brand-text);
+}
+
+.dark .VPHomeHero {
+  --vp-home-hero-name-color: #ff9c61;
+  --vp-button-brand-bg: #f59a60;
+  --vp-button-brand-hover-bg: #ffaf7d;
+  --vp-button-brand-text: #25180f;
+}

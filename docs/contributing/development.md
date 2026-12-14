@@ -84,6 +84,12 @@ Trusted VitePress config and metadata types live in `site/vitepress/` and are
 copied into disposable generated roots. All generated inputs and output stay under `.generated/`.
 Do not import VitePress into the publication domain. See [architecture](../design/architecture.md).
 
+The [brand kit](../../gitlode-brand-kit/README.md) supplies the site's artwork. The VitePress adapter
+copies the homepage illustration, navigation marks, icons, and homepage sharing image from an
+explicit file list. Each artifact serves its own copies under its publication base. The `_brand/`
+directory stays outside the valid edition path names. The formatter skips the kit to preserve the
+supplied assets and examples.
+
 ## Verification process lifecycle
 
 For automated HTTP checks, use `npm run site:verify` after building. It starts a static

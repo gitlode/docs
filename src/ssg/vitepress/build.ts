@@ -8,9 +8,10 @@ import {
   readFileSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 
+import { brandDirectory, brandIconLinks } from "../../../site/vitepress/brand.ts";
 import { prepareContent } from "../../publishing/content.ts";
 import { parseSafeMarkdown } from "../../publishing/markdown.ts";
 import { loadSources, safeDirectory, stage } from "../../publishing/pipeline.ts";
@@ -38,6 +39,16 @@ function runVitePress(siteRoot: string) {
   );
 }
 
+function copyBrandAssets(directory: string, images: readonly string[] = []) {
+  const kit = join(root, "gitlode-brand-kit");
+  const brand = safeDirectory(directory, brandDirectory);
+  for (const file of ["icons/favicon.svg", "icons/apple-touch-icon.png", ...images])
+    cpSync(join(kit, file), join(brand, basename(file)));
+  cpSync(join(kit, "icons/favicon.ico"), join(directory, "favicon.ico"));
+}
+
+const navigationImages = ["svg/mono-light.svg", "svg/mono-dark.svg"];
+
 function renderCover(siteRoot: string, sources: Sources) {
   const languages = [
     ["en", "English"],
@@ -51,9 +62,18 @@ function renderCover(siteRoot: string, sources: Sources) {
     })),
   );
   write(siteRoot, "actions.json", JSON.stringify(actions));
-  const templates = join(root, "site/vitepress/cover");
-  cpSync(join(templates, "index.md"), join(siteRoot, "index.md"));
-  cpSync(join(templates, "config.ts"), join(safeDirectory(siteRoot, ".vitepress"), "config.ts"));
+  const templates = join(root, "site/vitepress");
+  const config = safeDirectory(siteRoot, ".vitepress");
+  cpSync(join(templates, "brand.ts"), join(siteRoot, "brand.ts"));
+  cpSync(join(templates, "cover/index.md"), join(siteRoot, "index.md"));
+  for (const file of ["config.ts", "hero.css"])
+    cpSync(join(templates, "cover", file), join(config, file));
+  copyBrandAssets(safeDirectory(siteRoot, "public"), [
+    ...navigationImages,
+    "svg/hero-light.svg",
+    "svg/hero-dark.svg",
+    "share/og-light.png",
+  ]);
   runVitePress(siteRoot);
 
   const dist = join(siteRoot, "dist");
@@ -125,8 +145,16 @@ export function prepareSite(
   }
   write(siteRoot, "content/index.md", "# gitlode\n\n[English](/en/) · [日本語](/ja/)\n");
   safeDirectory(siteRoot, ".vitepress/theme");
-  for (const file of ["site.ts", "config.ts", "mermaid.ts", "mermaid.css", "theme/index.ts"])
+  for (const file of [
+    "site.ts",
+    "config.ts",
+    "brand.ts",
+    "mermaid.ts",
+    "mermaid.css",
+    "theme/index.ts",
+  ])
     cpSync(join(root, "site/vitepress", file), join(siteRoot, ".vitepress", file));
+  copyBrandAssets(safeDirectory(siteRoot, "content/public"), navigationImages);
   const report = {
     edition,
     versions: content.versions,
@@ -184,6 +212,35 @@ function selectPreview(output: string) {
   writeFileSync(latest, JSON.stringify({ output }, null, 2));
 }
 
+function renderDocsPage(title: string, links: string) {
+  const icons = brandIconLinks("/docs/").map((attributes) => {
+    const props = Object.entries(attributes).map(([name, value]) => `${name}="${value}"`);
+    return `<link ${props.join(" ")}>`;
+  });
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>${title}</title>
+  ${icons.join("\n  ")}
+  <style>
+    body { margin: 0; font: 1rem/1.6 system-ui, sans-serif; }
+    main { max-width: 40rem; margin: 3rem auto; padding: 0 1.5rem; }
+    h1 { display: flex; align-items: center; gap: 0.75rem; line-height: 1.2; }
+    h1 img { flex: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1><img src="/docs/${brandDirectory}/favicon.svg" alt="" width="48" height="48">${title}</h1>
+    ${links}
+  </main>
+</body>
+</html>`;
+}
+
 export function buildSite(edition = "all") {
   if (edition !== "all") {
     const result = buildEdition(edition);
@@ -231,10 +288,12 @@ export function buildSite(edition = "all") {
         );
     }
   }
+  copyBrandAssets(docs);
   write(
     docs,
     "index.html",
-    '<!doctype html><html lang="en"><meta charset="utf-8"><title>gitlode documentation</title><h1>gitlode documentation</h1>' +
+    renderDocsPage(
+      "gitlode documentation",
       editions
         .flatMap(({ report }) =>
           ["en", "ja"].map(
@@ -242,14 +301,10 @@ export function buildSite(edition = "all") {
               `<p><a href="/docs/${report.path}/${locale}/">${report.label} / ${locale}</a></p>`,
           ),
         )
-        .join("") +
-      '<p><a href="/">gitlode home</a></p></html>',
+        .join("") + '<p><a href="/">gitlode home</a></p>',
+    ),
   );
-  write(
-    docs,
-    "404.html",
-    '<!doctype html><html lang="en"><meta charset="utf-8"><title>Not found</title><h1>Not found</h1><a href="/docs/">Documentation</a></html>',
-  );
+  write(docs, "404.html", renderDocsPage("Not found", '<a href="/docs/">Documentation</a>'));
   write(docs, ".nojekyll", "");
   const validation = validateOutput(dist, "/", expected);
   write(
