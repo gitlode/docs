@@ -10,7 +10,8 @@ export const brandLogo = {
 
 export function brandIconLinks(base: string): Record<string, string>[] {
   return [
-    { rel: "icon", type: "image/x-icon", href: `${base}favicon.ico` },
+    // Chromium can prefer an ICO with no declared size over the adaptive SVG.
+    { rel: "icon", type: "image/x-icon", sizes: "32x32", href: `${base}favicon.ico` },
     {
       rel: "icon",
       type: "image/svg+xml",

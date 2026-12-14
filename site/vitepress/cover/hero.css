@@ -1,5 +1,11 @@
 .VPHomeHero {
   --vp-home-hero-name-color: #ad490f;
+  --vp-home-hero-image-background-image: linear-gradient(
+    35deg,
+    rgb(205 112 45 / 23%) 12%,
+    rgb(104 141 154 / 20%) 92%
+  );
+  --vp-home-hero-image-filter: blur(clamp(2rem, 5vw, 4.25rem));
   --vp-button-brand-bg: #a94810;
   --vp-button-brand-hover-bg: #8a380d;
   --vp-button-brand-active-bg: var(--vp-button-brand-hover-bg);
@@ -10,6 +16,11 @@
 
 .dark .VPHomeHero {
   --vp-home-hero-name-color: #ff9c61;
+  --vp-home-hero-image-background-image: linear-gradient(
+    35deg,
+    rgb(237 152 76 / 64%) 12%,
+    rgb(124 155 167 / 60%) 92%
+  );
   --vp-button-brand-bg: #f59a60;
   --vp-button-brand-hover-bg: #ffaf7d;
   --vp-button-brand-text: #25180f;
