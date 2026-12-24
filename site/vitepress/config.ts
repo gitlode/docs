@@ -5,6 +5,7 @@ import { defineConfig } from "vitepress";
 
 import { brandHead, brandLogo } from "./brand.ts";
 import { renderMermaidFences } from "./mermaid.ts";
+import { addNumberedHeadingAliases } from "./numbered-headings.ts";
 import type { PreviewSite } from "./site.ts";
 
 const root = resolve(import.meta.dirname, "..");
@@ -39,6 +40,7 @@ export default defineConfig({
     attrs: false,
     config(md) {
       md.disable("snippet");
+      addNumberedHeadingAliases(md);
       renderMermaidFences(md);
       const render = md.renderer.render.bind(md.renderer);
       md.renderer.render = (tokens, options, env) => {

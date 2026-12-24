@@ -93,6 +93,12 @@ See [deployment and recovery](../operations/deployment.md).
 
 The source path determines the route within each locale. For example, `design/README.md` becomes `design/`. Preparation rejects case-insensitive route collisions. Relative links resolve against the canonical source path and pinned Git tree, including links written in Japanese translations. A selected target becomes an internal link. A valid unselected upstream file or directory becomes a link at the pinned commit. Missing targets and symlinks fail validation. See [publication and navigation](../operations/publication.md).
 
+For a heading such as `4.3 Enforcement`, GitHub links use `#43-enforcement`. VitePress turns that
+link into `#_43-enforcement` but gives the heading the ID `_4-3-enforcement`. The
+[Markdown renderer](../../site/vitepress/numbered-headings.ts) keeps the heading ID and assigns
+the alternative ID to its permalink when it is unique. Output validation still rejects unresolved
+fragments.
+
 ### Translation state and page behavior
 
 For each selected English file, [translation loading](../../src/publishing/translations.ts)

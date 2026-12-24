@@ -6,10 +6,12 @@
     "packages/plugin-assay-metrics/README.md",
     "packages/plugin-conventional-commits/README.md",
     "packages/plugin-custom-field/README.md",
+    "packages/plugin-file-category/README.md",
     "packages/plugin-file-type/README.md",
     "packages/plugin-identity-profile/README.md",
     "packages/gitlode/docs/design/README.md",
     "packages/gitlode/docs/design/architecture.md",
+    "packages/gitlode/docs/design/execution-flow.md",
     "packages/gitlode/docs/design/cli.md",
     "packages/gitlode/docs/design/configuration.md",
     "packages/gitlode/docs/design/schema.md",
@@ -22,6 +24,9 @@
     "packages/gitlode/docs/contributing/build-test-release.md",
     "packages/gitlode/docs/contributing/lint-policy.md",
     "packages/gitlode/docs/design/telemetry.md",
+    "packages/gitlode/docs/design/telemetry-instrumentation.md",
+    "packages/gitlode/docs/design/telemetry-runtime.md",
+    "packages/gitlode/docs/design/telemetry-development.md",
     "packages/gitlode/docs/design/telemetry-verification.md"
   ]
 }

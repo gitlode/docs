@@ -1,8 +1,9 @@
 # Change the publication scope
 
 Edit the target edition's `config/<edition>/publication.json` using exact upstream paths.
-Each file contains its edition's complete selection. For example, the two telemetry guides
-are present only in next. Review the target edition's sidebar and incoming links when removing a guide.
+Each file contains its edition's complete selection. For example, next selects the telemetry
+guides, which are absent from stable 0.12.0. Review the target edition's sidebar and incoming
+links when removing a guide.
 
 Each edition must have at least one selected document. The supported sources are the CLI
 and plugin package READMEs, usage and profiling guides, and Markdown under the CLI design
