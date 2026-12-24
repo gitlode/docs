@@ -151,6 +151,7 @@ export function prepareSite(
     "brand.ts",
     "mermaid.ts",
     "mermaid.css",
+    "numbered-headings.ts",
     "theme/index.ts",
   ])
     cpSync(join(root, "site/vitepress", file), join(siteRoot, ".vitepress", file));
