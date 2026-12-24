@@ -1,5 +1,5 @@
 ---
-sourceSha256: "fbd39e7e496e507a5aa4774e4bc7a69afdb7a13ab9fd40cf125363ac974847df"
+sourceSha256: "e0bc603ad0eeb424cbecaecc761546ccfd58dadf29a1a1e329676e79bdd2a8d6"
 ---
 
 # @gitlode/plugin-file-type
@@ -161,14 +161,7 @@ V1 が提供する組み込みルールセットは、`common` の 1 種類で�
 
 ## Compatibility
 
-このパッケージは以下の依存関係を宣言しています。
-
-```json
-"peerDependencies": {
-  "gitlode": "^0.10.0"
-}
-```
-
+対応する gitlode のバージョン範囲は、[`package.json`](package.json) の `peerDependencies.gitlode` で宣言されています。
 実行中の gitlode のバージョンがこの範囲を満たさない場合、gitlode は警告を出して処理を続行します。
 
 ## License
