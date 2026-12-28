@@ -1,57 +1,58 @@
-# 掲載対象と表示順の変更
+# 掲載する文書を変更する
 
-版ごとの `config/<edition>/navigation.json` が、サイドバーと掲載対象を兼ねています。
-**1件追加すると英語・日本語の両ページが生成され、削除すると両方が掲載対象から外れます。**
+**文書を1件追加すると、英語・日本語の両ページができます。掲載をやめると両方のページがなくなります。**
+並び順やグループ名だけを変える場合は[サイドバーを整理](sidebar.md)します。
+`stable` は[リリース後の変更範囲](README.md#リリース後の変更範囲)を確認します。
 
-原文の固定先を変えない場合は、[グループの編集](#掲載対象と表示順を変える)から始めます。
-`stable` では[リリース後の変更範囲](editions.md#リリース後の変更範囲)を守ります。
+## 掲載できる文書
 
-## 原文の差分と掲載候補を確認する
+対象の版の `config/<版ID>/source.json`（[next](../../config/next/source.json)・[stable](../../config/stable/source.json)）で指定したコミットにある、次の通常ファイルを掲載できます。
 
-[版の更新](editions.md#原文を更新する)で実行した `npm run source:review` の出力を使います。
-ビルドだけでは掲載漏れに気付けないため、差分と候補一覧の両方を確認します。
+- CLI と公式プラグインの `packages/gitlode/README.md`、`packages/plugin-*/README.md`
+- `packages/gitlode/docs/` 直下の `usage.md` と `profiling.md`
+- `packages/gitlode/docs/design/` と `packages/gitlode/docs/contributing/` 以下の `.md` ファイル
 
-| 出力                                  | 確認すること                                                                                                               |
-| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `Markdown changes`                    | 変更（`M`）は見出し、リンク、訳文への影響を確認します。移動（`R`）は削除（`D`）と追加（`A`）に分かれている場合もあります。 |
-| `Selected but missing or non-regular` | 掲載中のパスが消えたか、通常ファイルではなくなっています。移動先や後継文書を読んで、差し替えか掲載終了かを決めます。       |
-| `Unlisted publication candidates`     | 掲載可能なパスのうち未掲載の通常ファイルです。以前からある文書も含みます。対象読者、目的、読む順番を考えて採否を決めます。 |
+リポジトリ直下や `packages/gitlode/docs/` 直下の README、内部パッケージの資料、変更履歴、エージェント向け指示や引き継ぎ資料は GitHub で参照します。
+文書へのリンクを張るだけでは掲載されません。
 
-出力末尾の `Repository README` で公式プラグインを確認し、`Review packages` から `packages/gitlode/docs/` と各 `packages/plugin-*/README.md` を確認します。
-設計文書の順序は `packages/gitlode/docs/design/README.md` が参考になります。
-個別に差分を読むには `OLD` と `NEW` を出力の新旧コミット、`PATH` を原文のパスに置き換えます。
+追加する文書を探すには、[原文を取得](setup.md#原文を取得する)して、以下の `COMMIT` を `source.json` の `commit` に置き換えます。
+新しいコミットにしかない文書なら、先に[版の原文を更新](editions.md)します。
 
 ```sh
-git -C .generated/source diff OLD NEW -- PATH
+git -C .generated/source ls-tree -r --name-only COMMIT -- packages
 ```
 
-[掲載ルール](../../src/publishing/pipeline.ts)では、CLI と公式プラグインのパッケージ README、CLI の `usage.md`・`profiling.md`、`design/`・`contributing/` 配下の Markdown を扱います。
-リポジトリの README、`packages/gitlode/docs/README.md`、内部パッケージの資料、変更履歴、エージェント向け指示や引き継ぎ資料は GitHub で参照します。
+## 掲載一覧を編集する
 
-## 掲載対象と表示順を変える
-
-対象の版の `navigation.json` を開き、`groups` を編集します。例えば、次のグループは2つのガイドを指定順で掲載します。[`next` の設定全体](../../config/next/navigation.json)も参照してください。
+[作業ブランチ](setup.md#変更を加える場合)で `config/<版ID>/navigation.json`（[next](../../config/next/navigation.json)・[stable](../../config/stable/navigation.json)）を開きます。
+`groups` 内の各グループには名前（`label`）と原文パスの一覧（`files`）があります。次は1グループの例です。
 
 ```json
 {
   "label": "Using gitlode",
-  "files": ["packages/gitlode/docs/usage.md", "packages/gitlode/docs/profiling.md"]
+  "files": [
+    "packages/gitlode/README.md",
+    "packages/gitlode/docs/usage.md",
+    "packages/gitlode/docs/profiling.md"
+  ]
 }
 ```
 
-- **追加**するには、`source.json` のコミットに存在する通常ファイルのパスを `files` に入れます。版全体で同じパスは1回だけです。大文字小文字だけの違いも重複です。
-- **並べ替え**にはグループまたは `files` の要素を移動します。グループ名は空でない `label` で指定します。グループ名や順序を変えても文書の URL は変わりません。
-- **移動・削除**では旧パスを差し替えるか削除します。版ごとに1件以上の文書が必要です。旧 URL が無効になり得るため、リンク元を確認して変更理由を PR に残します。
+- **追加する**場合は、`files` の表示したい位置に原文パスを入れます。日本語版にも同じパスを使うので、訳文のパスを追加する必要はありません。
+- **原文が移動した**場合は、旧パスを新しいパスに差し替えます。訳文があれば[訳文の保存先](translations.md#訳文を編集する)も新しいパスに合わせます。
+- **掲載をやめる**場合は、`files` から該当パスを削除します。訳文ファイルは残りますが、次回この版をコピー先にして[訳文を一括置換](translation-transfer.md)すると対象外のファイルは消えます。
 
-原文の移動時は[日本語訳のパス](translations.md#訳文を追加または修正する)も確認します。掲載をやめても訳文はディスクに残りますが、次回この版の訳文を[一括置換](translations.md#別の版から訳文を引き継ぐ)すると対象外のファイルは消えます。
+版全体で1件以上を掲載し、同じパスは1回だけにします。大文字・小文字だけの違いも重複です。
+新しい文書の翻訳が必要なら[日本語訳を追加](translations.md)します。
 
 ## 掲載結果を確認する
 
-[共通の検証手順](README.md#変更を検証する)で次を確認します。
+[変更を検証](verification.md)し、次の点を確認します。
 
-- 英語・日本語のサイドバーと各言語のトップに、グループ順・ファイル順で文書が並んでいる。他の版の掲載内容は意図せず変わっていない。
-- パッケージの README は各言語の `packages/<package-name>/`、セクションの README はそのディレクトリの URL で開く。
-- 相対リンクから目的のページと見出しに移動できる。掲載中の文書はサイト内、それ以外の既存ファイルやディレクトリは固定した GitHub のコミットに移動する。
+- 英語・日本語のサイドバーと各言語のトップに、選んだ文書が指定順に並ぶ。他の版の掲載内容は変わっていない。
+- 各言語のトップから、パッケージの README は `packages/<package-name>/`、セクションの README はそのディレクトリの URL で開く。
+- 関連文書から相対リンクをたどると、目的のページと見出しに着く。掲載中の文書はサイト内、それ以外の既存ファイルやディレクトリは固定したコミットの GitHub ページが開く。
 
-リンクだけで掲載対象は増えません。存在しない参照先や原文への画像の埋め込みはビルドエラーになります。
-リンクに問題があれば[リンク先と見出しの調べ方](../design/links.md#diagnose-a-broken-link)を参照してください。
+移動・掲載終了で旧 URL が使えなくなる場合はリンク元を調べます。掲載文書の変更理由と読者への影響を [PR](pull-request.md) に残します。
+
+[運用ガイドの目次へ](README.md)
