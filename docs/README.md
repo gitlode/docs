@@ -13,6 +13,7 @@ Documents are organized by subject and purpose, not by a `durable` or `temporary
 The following homes contain maintained knowledge for development and operation:
 
 - [Architecture](design/architecture.md): component responsibilities, build execution, trust boundaries and failure behavior.
+- [Trace a Markdown link](design/links.md) from the pinned source through VitePress to the published page and section.
 - Use [edition operations](operations/editions.md) to change labels and public paths or [compare upstream revisions](operations/editions.md#compare-the-upstream-revisions) for a source update.
 - [Review the document inventory](operations/publication.md#review-the-document-inventory) and [edit the sidebar groups](operations/publication.md#edit-the-groups) to select and order documents.
 - [Translation operations](operations/translations.md): maintain Japanese translations and replace a destination edition's translations when preparing a release.

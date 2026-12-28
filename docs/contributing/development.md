@@ -221,6 +221,8 @@ for publication and recovery.
   fetchable. The CLI exits nonzero; it does not silently use another branch or stale documents.
 - Missing selected file: inspect that exact commit's tree; document a semantic replacement before
   editing selection. Do not silently skip required files.
+- For a missing link target or fragment, [trace the link](../design/links.md#diagnose-a-broken-link)
+  through the source, generated Markdown and rendered HTML.
 - For Git ownership errors during a manual comparison, check who owns `.generated/source`.
   Run Git as the checkout owner or, for a trusted directory, use the scripts' approach of
   adding `-c "safe.directory=ABSOLUTE_PATH"` immediately after `git` for that command only.
@@ -251,6 +253,8 @@ status before choosing an update. Record the revision, date, registry, package v
 findings and any remaining release decision. Run `npm run check` against the clean install.
 
 The site generator is exact-pinned as `vitepress@2.0.0-alpha.21`.
+Recheck [link and heading slugification](../design/links.md#recheck-after-a-dependency-or-github-change)
+against the proposed version, including numbered heading aliases and collisions.
 When upgrading, rerun type checks, both edition builds, output/localization/version checks,
 search probes, and browser checks of fallback notices, navigation, and search. When changing
 VitePress or Pele, also check Mermaid fitting and zoom at wide and narrow viewports, source
