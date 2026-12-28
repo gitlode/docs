@@ -2,7 +2,9 @@
 
 Production readiness status, 2026-11-25. P1–P6 are complete.
 The sections below preserve the original
-plan, owner decisions and verification results. For ongoing work use the [documentation guide](../README.md).
+plan, owner decisions and verification results. For current procedures, including translation
+replacement, use the [operations guide](../operations/README.md). For development, use
+the [documentation guide](../README.md).
 
 ## Initial production inputs
 
@@ -26,7 +28,7 @@ The two telemetry guides currently exist only in next. Enumerate selected paths 
 
 Treat routine ref/pin updates, display-label changes, and edits to an edition's publication
 scope as operator tasks. Rehearse a subsequent change as well as the initial build. Edition path, display label and pinned input can now be set independently.
-See [edition operations](../operations/editions.md) for the implemented contract.
+See the [operations guide](../operations/README.md) for the implemented edition contract.
 Individual document moves follow source paths; defer URL overrides and redirects until there
 is a concrete need.
 
@@ -56,7 +58,7 @@ review its completeness before launch. It is not a documentation-only phase post
 ### P1. Production publication, links, and assets
 
 Initial corpus implemented: 21 stable and 23 next documents, including two next-only telemetry guides.
-See [publication operations](../operations/publication.md) for selection, routes and navigation.
+See the [operations guide](../operations/README.md) for selection, routes and navigation.
 Imported images are currently rejected. Existing generated theme assets do not establish support for
 arbitrary upstream assets, CSS URL references, or `srcset`.
 
@@ -86,14 +88,14 @@ checks cover every form. Do not change canonical English just to satisfy VitePre
 On 2026-11-19 the owner reviewed the Japanese Profiling Guide and approved its wording for
 production use. Its checked English source matches next. The transferred stable 0.12.0 copy
 retains the source-change notice until reviewed against that release's original.
-The [translation maintenance procedure](../operations/translations.md)
+The translation procedure in the [operations guide](../operations/README.md)
 covers missing translations, source changes and Japanese-only corrections.
 
 Entry points: the edition translation manifests, `translations/ja/<edition>/`,
 `src/publishing/translations.ts`, `src/ssg/vitepress/validate-localization.ts`,
 `site/vitepress/config.ts`, and `test/translations.test.ts` / `test/localization.test.ts`.
 
-1. The [transfer procedure](../operations/translations.md#transfer-between-editions) applies in both directions.
+1. The transfer procedure applies in both directions.
    For stable 0.12.0 it produced one copy with a source-change notice and 20 English fallbacks.
 2. The Profiling Guide is approved for initial publication. Untranslated pages use English fallback.
 3. Maintainers review the English diff before updating the checked hash. A review may require no text edit.
@@ -136,7 +138,7 @@ that a later dependency graph is safe. Maintain the selected alpha version until
 
 Technical rehearsal passed on 2026-11-19 in an isolated checkout based on `fa72bc8`.
 The tracked project pins were unchanged. For the manual PR procedure see
-[edition operations](../operations/editions.md#review-a-source-update-pr).
+edition updates in the [operations guide](../operations/README.md).
 P4 is complete. The owner approved manual PRs initiated by the release maintainer at package
 publication for stable, and by the integrating developer when changes are ready for next readers.
 
@@ -178,7 +180,7 @@ artifact selected after a failed build. Stable promotion follows P2's approved p
 ### P5. Deployment, verification, and recovery
 
 Implementation and local recovery rehearsal completed on 2026-11-19 at
-`682b4db055dce6051df281ee97fba196ba04175f`. Follow [deployment operations](../operations/deployment.md).
+`682b4db055dce6051df281ee97fba196ba04175f`. Follow the deployment procedure in the [operations guide](../operations/README.md).
 The workflow passed actionlint 1.7.12 and the project passed 45 tests. Two clean builds
 of the same docs revision passed HTTP and 32 search probes each. The recovery checkout
 reinstalled the lockfile and fetched both upstream pins. In each build the artifact selector

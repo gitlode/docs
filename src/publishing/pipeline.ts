@@ -68,31 +68,38 @@ export function git(repository: string, args: string[]): Buffer {
   );
 }
 
+function isSafePath(path: string) {
+  return (
+    typeof path === "string" &&
+    /^[A-Za-z0-9_./-]+$/.test(path) &&
+    !isAbsolute(path) &&
+    !path.split("/").some((part) => !part || part === "." || part === "..") &&
+    !path.split("/").some((part) => /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(part))
+  );
+}
+
 export function validatePath(path: string): string {
-  if (
-    typeof path !== "string" ||
-    !/^[A-Za-z0-9_./-]+$/.test(path) ||
-    isAbsolute(path) ||
-    path.split("/").some((part) => !part || part === "." || part === "..") ||
-    path.split("/").some((part) => /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(part))
-  ) {
-    throw new Error(`Unsafe repository-relative path: ${path}`);
-  }
+  if (!isSafePath(path)) throw new Error(`Unsafe repository-relative path: ${path}`);
   return path;
+}
+
+export function isPublicationPath(file: string) {
+  return (
+    isSafePath(file) &&
+    (/^packages\/(?:gitlode|plugin-[a-z0-9-]+)\/README\.md$/.test(file) ||
+      /^packages\/gitlode\/docs\/(usage\.md|profiling\.md|(?:design|contributing)\/.+\.md)$/.test(
+        file,
+      )) &&
+    !/(^|\/)(agents|handoff|AGENTS\.md)(\/|$)/i.test(file)
+  );
 }
 
 export function validatePublication(files: string[]): void {
   if (!files.length) throw new Error("Publication must select files.");
   const seen = new Set<string>();
   for (const file of files) {
-    validatePath(file);
-    if (
-      (!/^packages\/(?:gitlode|plugin-[a-z0-9-]+)\/README\.md$/.test(file) &&
-        !/^packages\/gitlode\/docs\/(usage\.md|profiling\.md|(?:design|contributing)\/.+\.md)$/.test(
-          file,
-        )) ||
-      /(^|\/)(agents|handoff|AGENTS\.md)(\/|$)/i.test(file)
-    ) {
+    if (!isPublicationPath(file)) {
+      validatePath(file);
       throw new Error(`File outside durable publication policy: ${file}`);
     }
     if (seen.has(file.toLowerCase())) throw new Error(`Duplicate publication path: ${file}`);
@@ -188,8 +195,7 @@ export function resolveCommit(repository: string, revision: string): string {
   }
 }
 
-export function acquire(root: string, sources: Sources): void {
-  validateSources(sources);
+function sourceRepository(root: string) {
   const generated = safeDirectory(root, ".generated");
   const repository = safeDirectory(generated, "source");
   // Test the exact Git directory: rev-parse in an empty directory would find the parent repository.
@@ -198,25 +204,40 @@ export function acquire(root: string, sources: Sources): void {
   } catch {
     execFileSync("git", ["init", repository], { stdio: "pipe" });
   }
+  return repository;
+}
+
+// Fetch the chosen ref and the configured pin without checking out upstream files.
+export function fetchSource(root: string, upstream: string, edition: string, source: Source) {
+  validateSources({ repository: upstream, editions: { [edition]: source } });
+  const repository = sourceRepository(root);
+  try {
+    git(repository, ["fetch", "--no-tags", "--depth=1", upstream, source.ref]);
+    const observed = resolveCommit(repository, "FETCH_HEAD");
+    if (observed !== source.commit) {
+      git(repository, ["fetch", "--no-tags", "--depth=1", upstream, source.commit]);
+    }
+    if (resolveCommit(repository, source.commit) !== source.commit)
+      throw new Error("Commit mismatch.");
+    return observed;
+  } catch (error) {
+    throw new Error(
+      `Failed acquiring ${edition} (${source.ref}). Check network access, ref, and commit pin.`,
+      { cause: error },
+    );
+  }
+}
+
+export function acquire(root: string, sources: Sources): void {
+  validateSources(sources);
   for (const [edition, source] of Object.entries(sources.editions)) {
-    try {
-      git(repository, ["fetch", "--no-tags", "--depth=1", sources.repository, source.ref]);
-      const observed = resolveCommit(repository, "FETCH_HEAD");
-      if (observed !== source.commit) {
-        console.warn(
-          `${edition}: ${source.ref} now resolves to ${observed}; retaining configured pin ${source.commit}.`,
-        );
-        git(repository, ["fetch", "--no-tags", "--depth=1", sources.repository, source.commit]);
-      }
-      if (resolveCommit(repository, source.commit) !== source.commit)
-        throw new Error("Commit mismatch.");
-      console.log(`${edition}: ${source.ref} -> pinned ${source.commit}`);
-    } catch (error) {
-      throw new Error(
-        `Failed acquiring ${edition} (${source.ref}). Check network access, ref, and commit pin.`,
-        { cause: error },
+    const observed = fetchSource(root, sources.repository, edition, source);
+    if (observed !== source.commit) {
+      console.warn(
+        `${edition}: ${source.ref} now resolves to ${observed}; retaining configured pin ${source.commit}.`,
       );
     }
+    console.log(`${edition}: ${source.ref} -> pinned ${source.commit}`);
   }
 }
 

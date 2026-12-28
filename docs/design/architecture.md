@@ -22,7 +22,7 @@ pinned commit and detecting changes to a translation's English source.
 ### Publishing and maintenance rules
 
 - **Explicit publication.** Each edition publishes exactly the upstream documents listed in its [navigation groups](#document-selection-and-navigation). Following a Markdown link never adds a document.
-- **Edition-independent processing.** The edition ID selects configuration. The public path, display label and upstream revision are separate fields. Keeping a released edition's navigation fixed is an [operating policy](../operations/editions.md#stable-release-policy). All editions use the same build and translation rules.
+- **Edition-independent processing.** The edition ID selects configuration. The public path, display label and upstream revision are separate fields. Keeping a released edition's navigation fixed is an [operating policy](../operations/README.md). All editions use the same build and translation rules.
 - **Traceable inputs.** The gitlode project owns the English source. This repository owns configuration, translations and renderer code. Transformations apply to generated copies. The staging manifest and per-edition reports identify the inputs used for each page.
 - **Predictable operation.** A maintainer chooses the revision to publish and the source and destination of a translation transfer. The build can detect that English text changed. A reviewer decides whether the translation conveys its meaning.
 - **Familiar maintenance tools.** Use Git history for earlier release inputs and pull requests to review promotion from a development edition or apply a correction across editions.
@@ -34,7 +34,7 @@ pinned commit and detecting changes to a translation's English source.
 | [Publication services](../../src/publishing/)                                        | Acquire Git objects, stage selected files, prepare pages and navigation. Also provide static serving and HTML reference validation. These modules have no VitePress dependency.       |
 | [VitePress adapter](../../src/ssg/vitepress/)                                        | Consume prepared pages, generate renderer inputs, invoke VitePress and assemble edition outputs. Own checks that depend on theme markup, version controls or the search index format. |
 | [Site configuration](../../site/vitepress/)                                          | Configures the VitePress default theme, including language controls, fallback markup and edition navigation. The adapter copies these trusted files into each build root.             |
-| [Publication CLI](../../src/publishing/cli.ts) and [site CLI](../../src/cli/site.ts) | Dispatch acquisition, staging and translation transfer to publication services, and preparation, build, preview and HTTP verification to the adapter.                                 |
+| [Publication CLI](../../src/publishing/cli.ts) and [site CLI](../../src/cli/site.ts) | Dispatch source acquisition and review, staging and translation transfer to publication services, and preparation, build, preview and HTTP verification to the adapter.               |
 | [Validation workflow](../../.github/workflows/ci.yml)                                | Run automated checks and verify a complete site build on branch pushes and pull requests targeting `main`.                                                                            |
 | [Deployment workflow](../../.github/workflows/deploy.yml)                            | Check the approved revision, build and verify the site, and publish that run's artifact. The deploy job holds Pages and OIDC write permissions.                                       |
 
@@ -87,7 +87,7 @@ building and verifying the site, the [candidate selector](../../src/cli/pages-ca
 checks the combined report, base path and staging manifest, including the clean docs revision
 against the workflow SHA. The workflow uploads the `dist/docs/` subtree and publishes that run's artifact.
 The organization site workflow builds and publishes only the homepage artifact from a reviewed `gitlode/docs` revision.
-See [deployment and recovery](../operations/deployment.md).
+See the [operations guide](../operations/README.md) for deployment and recovery.
 
 ## Content model
 
@@ -105,14 +105,16 @@ The configuration hash covers the source settings and the ordered groups, includ
 labels. Content preparation uses this snapshot for both the pages and the sidebar. A navigation
 change made after staging takes effect on the next run. Each locale's landing page lists the
 documents in staging order.
-[Translation transfer](../operations/translations.md#transfer-between-editions) uses the same
-loader to select the destination edition's files.
+[Source review](../../src/publishing/source-review.ts) compares this selection against regular
+files in the candidate tree using the same path policy. It reports unlisted candidates and
+missing or non-regular selections without changing the pin or the navigation.
+Translation transfer uses the same loader to select the destination edition's files.
 
 ### Document identity and links
 
 The source path determines the route within each locale. Relative links resolve against the
 canonical source path and pinned Git tree, including links written in Japanese translations.
-The [publication selection](../operations/publication.md) determines whether a link stays
+The [publication selection](#document-selection-and-navigation) determines whether a link stays
 on the site or points to the pinned revision on GitHub.
 
 [How publishing resolves Markdown links](links.md) traces the path and fragment through
@@ -134,10 +136,10 @@ in Git.
 | Translation and different hash             | Japanese body with a source-change notice.                                                                                    |
 | Missing or invalid translation frontmatter | Build error.                                                                                                                  |
 
-[Translation transfer](../../src/publishing/translation-transfer.ts) prepares a complete replacement in `.generated/`, then installs it as the destination edition's translation directory. A shared lock keeps concurrent transfers from reading or changing the same edition during replacement. If installation fails, it attempts to restore the previous directory. Every copy carries the original checked hash. See [translation operations](../operations/translations.md#transfer-between-editions).
+[Translation transfer](../../src/publishing/translation-transfer.ts) prepares a complete replacement in `.generated/`, then installs it as the destination edition's translation directory. A shared lock keeps concurrent transfers from reading or changing the same edition during replacement. If installation fails, it attempts to restore the previous directory. Every copy carries the original checked hash.
 
 Language switching targets the same document in the other locale. The
-[translation procedure](../operations/translations.md#add-or-correct-a-translation) preserves
+[translation procedure in the operations guide](../operations/README.md) preserves
 source headings in new and revised translations for matching section anchors. Earlier
 translations can have localized heading IDs.
 
@@ -181,4 +183,4 @@ All paths below are relative to `.generated/`. For a build failure, inspect the 
 | `previews/cover-*/dist/`                                          | The homepage artifact contains the cover and its assets. The standalone build checks the edition link markup and the combined build checks the destinations.                                         |
 | `preview.json`                                                    | Points preview and subsequent checks to the selected successful build. A build that fails before selection leaves the earlier pointer in place.                                                      |
 
-A failure in the later HTTP or search checks blocks the workflow upload or deployment. It does not roll back the local preview pointer, which was already written by the build. For deployed releases, the publish run and its verified source pins provide the [recovery reference](../operations/deployment.md#recover-a-release).
+A failure in the later HTTP or search checks blocks the workflow upload or deployment. It does not roll back the local preview pointer, which was already written by the build. For [recovery](../operations/README.md), use a publish run and source pins that passed hosted verification.

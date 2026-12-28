@@ -109,7 +109,7 @@ into a published URL skips VitePress's link rendering step and matches neither I
    its `root`, compare `snapshots/<route>/source.md` with `content/<route>/index.md`.
    Use the route including its locale, for example `en/contributing/build-test-release`.
    This step stops before rendering.
-3. **Compare both HTML files.** In a [combined build](../operations/editions.md#build-and-verify),
+3. **Compare both HTML files.** In a [combined build](../operations/README.md#変更を検証する),
    inspect the source page's `href` and the target page's IDs under
    `dist/docs/<edition-path>/<locale>/`. Use the locale in the rendered link for the target.
    For a failed run, inspect that run's output if available. The preview pointer can still
@@ -136,5 +136,5 @@ node --experimental-strip-types --test test/markdown.test.ts test/numbered-headi
 
 Correct a broken original in gitlode or a broken translation in its edition. For a renderer
 mismatch, add a regression case before adjusting the adapter. Keep unresolved fragments
-visible as build failures. [Build and verify](../operations/editions.md#build-and-verify)
+visible as build failures. [Build and verify](../operations/README.md#変更を検証する)
 both locales. Confirm links to both the original heading ID and the alias in a browser.

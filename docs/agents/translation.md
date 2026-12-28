@@ -1,13 +1,12 @@
 # Prepare Japanese translations for review
 
-Use these instructions for Japanese translation tasks in this repository. The
-[translation operations guide](../operations/translations.md) describes human review and publication.
+Use these instructions to translate published gitlode documents into Japanese. Start with
+the [operations guide](../operations/README.md) for translation, human review and publication.
 
 ## Select documents
 
 Read the pin in `config/<edition>/source.json` and collect the canonical paths from every
-group's `files` array in `config/<edition>/navigation.json`. These are the edition's
-[published documents](../operations/publication.md).
+group's `files` array in `config/<edition>/navigation.json`. These are the edition's published documents.
 
 For specific documents, match the requested paths against that selection. For `untranslated`,
 select published documents whose Japanese files are absent. For `all`, check the full selection
@@ -40,20 +39,20 @@ repository's tooling for setup and validation.
   output. Translate link labels in the body while preserving the intended link destinations.
   Relative links resolve from the canonical English document's directory.
 - Translate suspected source defects as written. You may flag them in the PR description.
-  Follow the [source defect guidance](../operations/translations.md#handle-defects-in-the-original)
-  for separate upstream corrections and exceptions involving serious consequences for readers.
+  Follow the translation guide's source defect procedure for separate upstream corrections
+  and exceptions involving serious consequences for readers.
 
 ## Submit the change for review
 
 1. Store the Markdown at `translations/ja/<edition>/<sourcePath>`, mirroring the original
    directory structure and filename. Set `sourceSha256` in the file's frontmatter to the
    SHA-256 of the English blob you checked. Use the same checked hash for a Japanese-only
-   correction against the same source. The
-   [translation workflow](../operations/translations.md#add-or-correct-a-translation) shows the
-   frontmatter format and how to review changes to the English.
-2. Run `npm run format:write`, then `npm run check`. Use the
-   [edition verification procedure](../operations/editions.md#build-and-verify) for the rendered Japanese route
-   and links. Check that both locales use the same anchors for corresponding sections. Follow
+   correction against the same source. The translation guide shows the frontmatter format
+   and how to review changes to the English.
+2. Run `npm run format:write`, then follow the
+   [verification procedure](../operations/README.md#変更を検証する). Its `check:site` command
+   includes `npm run check`. Inspect the rendered Japanese route and links. Check that both
+   locales use the same anchors for corresponding sections. Follow
    the [verification process lifecycle](../contributing/development.md#verification-process-lifecycle)
    for any processes you start.
 3. Commit on a topic branch and open a PR against `main`. Include the edition, canonical paths,

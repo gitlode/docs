@@ -4,11 +4,12 @@ Before changing implementation, read the [documentation guide](docs/README.md),
 [architecture](docs/design/architecture.md) and [development workflow](docs/contributing/development.md).
 Use the [design principles](docs/design/architecture.md#design-principles) to evaluate proposed changes.
 
-For edition updates, follow [edition operations](docs/operations/editions.md) and
-[publication operations](docs/operations/publication.md).
-For Japanese translation tasks, follow the [agent translation instructions](docs/agents/translation.md).
+Start with the [operations guide](docs/operations/README.md) for maintenance tasks.
+For edition updates, follow both the edition and publication procedures linked there.
+For Japanese translations of published content, also follow the [agent translation instructions](docs/agents/translation.md).
 
-- Write durable documentation, LLM-oriented documents, and code comments in English.
+- Write the maintainer guides under `docs/operations/` in Japanese.
+  Write other durable documentation, LLM-oriented documents, and code comments in English.
 - Prefer TypeScript where the framework provides useful type support, including Vue SFC scripts.
   Include migrated code in type checks; do not force TypeScript where usable type information is absent.
 - Keep canonical English documentation upstream; transform only generated copies.

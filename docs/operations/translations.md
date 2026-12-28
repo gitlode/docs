@@ -1,90 +1,28 @@
-# Maintain a Japanese translation
+# 日本語訳のメンテナンス
 
-Find the canonical path in the edition's [navigation groups](publication.md#edit-the-groups).
-The pinned English Git blob is the reference for that edition. A release can ship with
-missing translations.
+1ページだけ直す場合は、[その版の訳文を編集](#訳文を追加または修正する)します。[AI に翻訳を依頼](#ai-に翻訳を依頼する)することもできます。
+[別の版からの一括置換](#別の版から訳文を引き継ぐ)は、リリース準備などで訳文一式を入れ替える場合に限ります。
 
-## Decide whether to publish
+## 翻訳の状態を確認する
 
-When incorporating a new or revised translation, a human checks it against the English
-original and decides whether readers should see it. Keep the draft in the proposed change
-until that decision. For a human-authored translation, give review feedback and record the
-decision on the PR.
+[全版ビルド](README.md#変更を検証する)の `build.json` で、対象の版の `pages` から `locale` が `ja` のページを確認します。
 
-An edition transfer can reuse a translation already accepted this way. The checked hash
-determines whether the destination displays the source-change notice. A human reviews
-subsequent edits when incorporating the revised wording.
+| `status`         | 読者に見える内容           | 次にすること                                                                   |
+| ---------------- | -------------------------- | ------------------------------------------------------------------------------ |
+| `missing`        | 未翻訳の案内と英語本文     | 必要に応じて訳文を追加します。未翻訳でも公開できます。                         |
+| `source-changed` | 原文変更の通知と既存の訳文 | 確認済みの原文と現在の原文を比較し、影響箇所を見直します。                     |
+| `current`        | 日本語本文                 | 現在の原文のハッシュが確認済みの値と一致しています。訳文だけの修正も可能です。 |
 
-## Request an AI-assisted translation
+判定には英語ファイルごとの SHA-256 を使います。版のコミットが変わっても、原文が同じなら状態は変わりません。
 
-Ask the agent to follow the [agent translation instructions](../agents/translation.md) and give
-it an edition ID and a scope. Specify one or more canonical paths, ask for untranslated documents,
-or ask it to check all published documents for missing translations and English source changes.
-The agent groups related documents into PRs based on what a reviewer can check together.
+## 訳文を追加または修正する
 
-For Codex Cloud, choose the `gitlode/docs` repository and a base branch that contains the agent
-instructions. Use the [project's development environment](../contributing/development.md#environment-and-commands)
-and confirm the Cloud environment can install dependencies, acquire the pinned upstream sources,
-and create a topic branch and PR.
+1. [掲載対象](publication.md#掲載対象と表示順を変える)から対象の版と原文パスを特定します。[原文の取得](README.md#作業を始める)後に `npm run content:stage` を実行し、表示されたディレクトリの `manifest.json` を開きます。対象の版の `documents` から `sourcePath` を探し、`sourceUrl` で固定した原文を読みます。
+2. `translations/ja/<edition>/<sourcePath>` を編集します。例えば `next` の `packages/plugin-file-type/README.md` は `translations/ja/next/packages/plugin-file-type/README.md` です。
+3. 原文と訳文を照合し、確認した英語ファイルの `sha256` を先頭の `sourceSha256` に記録します。原文が変わっても訳文が正確なら、照合後にハッシュだけを更新できます。原文が同じで訳文だけを直すときはハッシュを維持します。
+4. [共通の検証手順](README.md#変更を検証する)で日本語ページ、言語切り替え、見出しへのリンク、コマンドや出力例、通知の有無を確認します。
 
-This request from `main` covers all missing translations in one edition.
-
-```text
-Follow docs/agents/translation.md. Translate the published documents without
-Japanese files in the stable edition. Group related translations into reviewable
-PRs against main.
-```
-
-Use the PR's pinned English links to review the Japanese against the original. Check any
-exceptions or questions noted by the agent and confirm the validation results. For a PR created
-in Codex Cloud, send correction requests in the original Cloud chat. Codex applies the changes
-to the existing PR branch and records the reasons in the follow-up commit message. Review the
-final diff and merge the accepted change. The merge records the human review decision.
-
-If the pin moves during review, compare the affected English file hashes at the new pin and
-recheck any originals that changed. Publish using the
-[GitHub Pages procedure](deployment.md#publish-an-approved-revision).
-
-Use feedback from reviews to refine the agent instructions when a terminology or style decision
-recurs.
-
-## Transfer between editions
-
-Use a transfer when preparing a complete replacement for an edition, such as a new stable release.
-It replaces every file under `translations/ja/<to>/`, including drafts and unreferenced Markdown.
-Git history can restore committed contents. Commit or save any work in the destination directory
-before running the transfer on the PR branch.
-
-Review `config/<to>/navigation.json` and acquire the configured pins, then run
-`npm run translations:transfer -- --from next --to stable`. Both arguments accept any
-registered edition ID. The command looks for a source translation for each path in the
-destination edition's navigation groups. It copies the matching translation
-with its checked English SHA-256 in frontmatter. Relative links to targets that exist only at
-the origin become links at that pinned upstream commit. Readers see a source-change notice
-when the checked hash differs from the destination English file. Pages without a matching
-translation file use English fallback, including every page when the transfer finds no translations.
-
-Review the additions, changes and removals under the destination directory in the PR. Use the
-`review` and `missing` counts to check source-change notices and fallbacks. Commit the Markdown
-additions, updates and removals together, then validate the edition. Repeating the transfer with
-the same inputs produces the same destination files.
-
-The command prepares the replacement before changing the destination. If a transfer is interrupted,
-confirm that the process identified by `.generated/translation-transfer.lock` has exited. Inspect
-the destination and the `previous` directory in the corresponding `.generated/transfer-<edition>-*`
-run before retrying. Restore the saved directory if the destination was left absent, or recover
-committed translations from Git. Remove the stale lock after checking the state.
-
-## Add or correct a translation
-
-Store each new or revised translation at `translations/ja/<edition>/<sourcePath>`,
-preserving the original directory structure and filename. For `packages/plugin-file-type/README.md`, use
-`translations/ja/<edition>/packages/plugin-file-type/README.md`. Earlier revisions of the
-edition's translations are available in Git history.
-
-Begin the translation with frontmatter containing the single field `sourceSha256`, a
-64-digit lowercase hexadecimal hash. Follow the closing delimiter with a blank line and
-the Markdown body.
+ファイル先頭の frontmatter は `sourceSha256` の1項目だけです。下の例を実際の64桁の小文字16進数に置き換え、閉じる `---` の後に空行を入れて本文を書きます。不正な形式や項目の欠落はビルドエラーになります。
 
 ```yaml
 ---
@@ -92,43 +30,54 @@ sourceSha256: "fbd39e7e496e507a5aa4774e4bc7a69afdb7a13ab9fd40cf125363ac974847df"
 ---
 ```
 
-1. Run `npm run content:stage` after acquiring the configured pins. Open the resulting
-   staging `manifest.json` and locate the document by edition name and `sourcePath`. Use its
-   `sourceUrl` to inspect the exact English revision and its `sha256` for the translation.
-2. Add or edit the Markdown at that path. Keep the original English headings as written so
-   section links use the same anchors in both locales. Keep commands and output examples
-   faithful to the original. Translate link labels in the body and preserve their destinations.
-   Relative links resolve from the canonical English document's directory.
-3. Set `sourceSha256` in the file's frontmatter to the hash of the English text actually checked.
-   Use the same checked hash for a Japanese-only correction against the same source.
-4. When the original changes, compare its previous and current texts and check the affected
-   passages. Include the new checked hash in the proposed change, even when the existing
-   Japanese remains accurate. Incorporate it into the publication branch after human review.
-   The site displays a source-change notice while the old hash is in use. An unchanged file
-   remains current across a commit change.
-5. Follow the [edition verification procedure](editions.md#build-and-verify) to build the site and verify the
-   Japanese route, language switch, matching section anchors, links and examples. An absent
-   translation file produces the English fallback with a Japanese notice. A translation file
-   with missing or invalid frontmatter fails validation.
+英語原文の見出しはアンカーを合わせるため、階層・表記を維持します。コマンドと出力例は原文に合わせ、本文中のリンクは表示テキストを訳してリンク先を維持します。相対リンクの基準は原文のディレクトリです。
 
-Stable corrections and additions follow the [stable release policy](editions.md#stable-release-policy).
+## AI に翻訳を依頼する
 
-## Handle defects in the original
+[エージェント向け翻訳指示](../agents/translation.md)と版 ID、対象範囲を伝えます。原文パスの指定、未翻訳だけの翻訳、全掲載文書の未翻訳と原文変更の確認を依頼できます。
 
-Translate the pinned English faithfully, including passages with suspected errors or omissions.
-You may describe a source defect in the translation PR description and link to the affected
-passage in the pinned original. Corrections to the English belong in a separate upstream change.
+```text
+docs/agents/translation.md に従い、stable の掲載文書のうち日本語訳がないものを翻訳してください。
+関連する文書をレビューしやすい単位にまとめ、main 宛てに PR を作成してください。
+```
 
-If following a defective instruction could have serious consequences, describe the risk in
-the PR description and ask the human reviewer to decide how to handle the affected translation
-before it is merged. Possible responses include adding an explicit warning for readers or
-deferring the translation until the edition uses a corrected source.
+Codex Cloud では `gitlode/docs` と指示書を含むベースブランチを選びます。
+[開発環境](../contributing/development.md#environment-and-commands)で依存関係のインストール、原文の取得、ブランチと PR の作成ができることを確認します。
+修正依頼は元の Cloud チャットで行い、同じ PR で修正内容とコミットに記録された理由を確認します。
 
-## Apply a correction across editions
+## 翻訳をレビューする
 
-When reviewing a correction to a released translation, check whether the other edition needs it.
-A fix that applies to both can edit both Markdown files in one PR. If the development edition's
-English has diverged, adapt the translation to that original in the same PR or in a linked PR.
-Check each affected edition against its pinned English before changing its recorded hash. An
-edition-specific correction can be applied only where it is needed. Review these file edits in
-the normal PR flow so corrections needed for the next release are carried forward.
+新規・修正した訳文は、**人が原文と最終差分を照合して採用を決めます**。PR には固定した原文へのリンクを載せ、疑問点や例外、検証結果を確認します。レビュー中に固定先が変わったら、英語ファイルのハッシュを比較し、変化した文書を再確認します。
+
+採用する変更は `main` にマージし、[公開手順](deployment.md)に進みます。繰り返し指摘する用語や文体はエージェント向け翻訳指示に反映します。
+
+### 原文に誤りがある場合
+
+誤りや抜けが疑われる箇所も、固定した原文に忠実に訳します。必要に応じて PR の説明に該当箇所へのリンクと懸念を記載します。英語原文の修正は上流で別に行います。
+誤った手順によって重大な影響が生じ得る場合は、リスクを PR に明記し、読者向け警告の追加や原文修正までの掲載保留について、マージ前に人の判断を仰ぎます。
+
+### ほかの版にも修正を反映する
+
+[`stable` の訳文](editions.md#リリース後の変更範囲)を直したら、`next` にも同じ修正が必要か確認します。
+両方に適用できれば1つの PR で両ファイルを変更できます。原文が異なる場合は版ごとに照合し、それぞれの訳文を同じ PR または関連 PR で直します。特定の版に限る修正はその版だけに適用します。
+
+## 別の版から訳文を引き継ぐ
+
+**コピー先の `translations/ja/<to>/` が丸ごと置き換わります。下書きや未掲載の訳文も消え、コピーできる訳文が0件なら空になります。**
+実行前に、コピー先で作業中のファイルを作業ブランチにコミットするか、コピー先の外に退避してください。
+
+1. コピー先の `navigation.json` を確定し、両方の版の原文を取得します。
+2. 例えば `next` の訳文一式を `stable` に引き継ぐ場合は次を実行します。`--from` と `--to` には異なる登録済みの版 ID を指定します。
+
+   ```sh
+   npm run translations:transfer -- --from next --to stable
+   ```
+
+3. `copied`（コピー件数）、`review`（うち原文が異なる件数）、`missing`（未翻訳件数）を確認します。コピー先の追加・変更・削除をまとめてコミットし、[全版を検証](README.md#変更を検証する)して PR で差分を確認します。
+
+コピー先の掲載パスに対応する訳文だけを、確認済みのハッシュごと引き継ぎます。コピー元の原文にしか存在しない参照先への相対リンクは、コピー元の固定コミットへのリンクに変換されます。採用済みの訳文は再利用でき、原文が異なる場合は通知が表示されます。同じ入力で再実行すると同じ結果になります。
+
+### 一括置換が中断した場合
+
+`.generated/translation-transfer.lock` に記録された PID の処理が終了したことを確認します。コピー先と該当する `.generated/transfer-<edition>-*/previous` の状態を調べます。
+コピー先がなくなっていたら `previous` または Git の履歴から復元します。状態の確認後、残っている古いロックだけを取り除いて再実行します。

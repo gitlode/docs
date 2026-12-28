@@ -11,15 +11,17 @@ the global default; the same prefix works for installation, build, and preview c
 
 ```sh
 npm ci --ignore-scripts
-npm run check
 npm run source:acquire
-npm run content:stage
-npm run site:build
+npm run check:site
 ```
 
-`source:acquire` needs outbound HTTPS to GitHub; `content:stage` is offline after acquisition.
-Each successful stage prints a new directory. Its manifest records each edition's navigation
-groups and the selected Markdown files with their source revisions and hashes.
+`source:acquire` needs outbound HTTPS to GitHub. Once the pins are available, `check:site`
+runs offline. It follows gitlode's convention of composing validation with npm scripts.
+It runs `check`, `site:build`, `site:verify` and `search:verify` in order, stopping on failure
+so an older preview cannot pass for a failed build. CI keeps these steps separate for diagnostics.
+
+For the English source paths, revisions and hashes alone, run `npm run content:stage`
+and inspect `manifest.json` in the printed directory. The combined build stages its own inputs.
 
 ## Debug npm scripts in VS Code
 
@@ -27,7 +29,8 @@ Open this repository as a workspace and ensure its integrated terminal can run t
 Node.js and npm versions. In **Run and Debug**, select **npm: site:build** for the combined build,
 **npm: Select script** for acquisition, staging, preparation, preview, verification or tests,
 or **npm: translations:transfer (replace destination)** to enter the source and destination edition
-IDs for a [complete translation replacement](../operations/translations.md#transfer-between-editions).
+IDs for a complete translation replacement. Read the transfer instructions in the
+[operations guide](../operations/README.md) before replacing a destination.
 Press F5 to start. These launches adapt gitlode's integrated-terminal debugger settings to run the
 existing npm scripts directly, with automatic attachment to Node.js child processes.
 
@@ -72,7 +75,7 @@ version controls. Run the default build again to restore the complete preview.
 `npm run cover:build` builds and validates a standalone homepage artifact under
 `.generated/previews/cover-*/dist` using the configured edition paths and labels. It can run before
 upstream source acquisition. Use `site:build` for same-origin checks of the homepage and edition links.
-See [deployment and recovery](../operations/deployment.md) for both hosted releases.
+See the [operations guide](../operations/README.md) for both hosted releases.
 
 ## Code organization
 
@@ -165,16 +168,17 @@ and the contributor lint policy. Use it as a baseline when evolving this project
 - Dependencies remain exact-pinned with a committed lockfile. `npm run lockfile:sync` follows
   the upstream lockfile-refresh convention. CI runs the same `npm run check` used locally.
 
-Use a topic branch and submit changes through a PR. The [deployment procedure](../operations/deployment.md)
-covers publication after integration.
+Use a topic branch and submit changes through a PR.
 
 ## Updating inputs
 
-Follow the [source update procedure](../operations/editions.md#review-a-source-update-pr)
-to compare upstream revisions before changing the pin. Review the
-[document inventory](../operations/publication.md#review-the-document-inventory) even when
-the current selection builds cleanly. Acquisition fetches Git objects into `.generated/source`
-and leaves `source.json` unchanged.
+Before changing a pin, start with edition updates in the [operations guide](../operations/README.md).
+`npm run source:review -- next` compares the pin with the configured ref. Supply a full
+branch or tag ref after the edition ID to review a different candidate. The command fetches
+both commits into `.generated/source`, lists Markdown changes and compares the entire
+candidate tree with the edition's navigation using the publication policy. It leaves the
+configuration and translations unchanged. Review the document inventory even when the
+current selection builds cleanly.
 
 ## Validation
 
@@ -212,7 +216,7 @@ invokes the repository's commands for the checks and build it needs.
 [Deploy documentation](../../.github/workflows/deploy.yml) uses manual dispatch with an approved
 `main` SHA. It checks that revision, runs the npm checks and builds and verifies the Pages
 artifact within the deployment run.
-Publication runs are serialized. Follow the [deployment procedure](../operations/deployment.md)
+Publication runs are serialized. See the [operations guide](../operations/README.md)
 for publication and recovery.
 
 ## Troubleshooting
@@ -236,12 +240,11 @@ No environment secrets, deployment keys, or privileged GitHub credentials are ne
 
 ## Translation maintenance
 
-Add owned Markdown using the [edition-specific translation workflow](../operations/translations.md).
+Start with translations in the [operations guide](../operations/README.md).
 Record the SHA-256 of the canonical English file from staging in its frontmatter. Relative links
 use the canonical document directory. Compare the translation and source before proposing a new hash in the PR.
 A human reviews the final diff and decides whether to incorporate the translation change.
-Stable translations may be added and improved after release. Follow the
-[stable release policy](../operations/editions.md#stable-release-policy).
+Stable translations may be added and improved after release within the stable release policy.
 
 ## VitePress upgrades
 

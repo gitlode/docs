@@ -14,6 +14,7 @@ import type { PathLike } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { basename, dirname, join, resolve } from "node:path";
 import test from "node:test";
+import { pathToFileURL } from "node:url";
 
 import { prepareContent } from "../src/publishing/content.ts";
 import {
@@ -29,6 +30,7 @@ import {
   validateSources,
 } from "../src/publishing/pipeline.ts";
 import type { NavigationGroup, Sources } from "../src/publishing/pipeline.ts";
+import { reviewSource } from "../src/publishing/source-review.ts";
 import { transferTranslations } from "../src/publishing/translation-transfer.ts";
 import { loadTranslation, serializeTranslation } from "../src/publishing/translations.ts";
 
@@ -119,6 +121,59 @@ test("every registered edition selects publishable files through its navigation"
   for (const id of Object.keys(loadSources(".").editions)) {
     assert.ok(loadNavigation(".", id).files.length > 0);
   }
+});
+
+test("source review compares a branch or annotated tag with the pin without editing the edition", () => {
+  const { root, repository, sources } = fixture();
+  const upstream = join(root, "upstream");
+  git(repository, ["clone", "--quiet", ".", upstream]);
+  git(repository, ["config", "protocol.https.allow", "never"]);
+  git(repository, ["config", `url.${pathToFileURL(upstream).href}.insteadOf`, repositoryUrl]);
+  const identity = [
+    "-c",
+    "user.name=Test",
+    "-c",
+    "user.email=test@example.invalid",
+    "-c",
+    "commit.gpgsign=false",
+  ];
+  const unlisted = "packages/plugin-example/README.md";
+  safeDirectory(upstream, dirname(unlisted));
+  writeFileSync(join(upstream, unlisted), "# Unlisted\n");
+  git(upstream, ["add", "."]);
+  git(upstream, [...identity, "commit", "-m", "Unlisted guide"]);
+  const current = { ref: "refs/heads/development", commit: resolveCommit(upstream, "HEAD") };
+  writeFileSync(
+    join(root, "config/editions.json"),
+    JSON.stringify({ repository: repositoryUrl, editions: { next: sources.editions.next } }),
+  );
+  writeFileSync(join(root, "config/next/source.json"), JSON.stringify(current));
+  const moved = "packages/gitlode/docs/profiling.md";
+  git(upstream, ["mv", file, moved]);
+  writeFileSync(join(upstream, "README.md"), "# Internal\n");
+  git(upstream, ["add", "."]);
+  git(upstream, [...identity, "commit", "-m", "Move guide"]);
+  git(upstream, ["branch", "development"]);
+  git(upstream, [...identity, "tag", "-a", "release", "-m", "Release"]);
+  const commit = resolveCommit(upstream, "HEAD");
+  const review = reviewSource(root, "next");
+  assert.deepEqual(review.current, current);
+  assert.deepEqual(review.candidate, { ref: current.ref, commit });
+  assert.match(
+    review.changes,
+    /R100\tpackages\/gitlode\/docs\/usage.md\tpackages\/gitlode\/docs\/profiling.md/,
+  );
+  assert.deepEqual(review.unavailable, [file]);
+  assert.deepEqual(review.unlisted, [moved, unlisted]);
+  assert.deepEqual(reviewSource(root, "next", "refs/tags/release"), {
+    ...review,
+    candidate: { ref: "refs/tags/release", commit },
+  });
+  assert.equal(loadSources(root).editions.next.commit, current.commit);
+  assert.deepEqual(loadNavigation(root, "next").files, [file]);
+  assert.throws(() => reviewSource(root, "next", "--all"), /Invalid requested ref/);
+  assert.throws(() => reviewSource(root, "unknown"), /Unknown edition/);
+  assert.throws(() => reviewSource(root, "next", "refs/tags/missing"), /Failed acquiring/);
 });
 
 test("navigation rejects malformed groups and validates the entire selection before staging", () => {
