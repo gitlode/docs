@@ -11,15 +11,17 @@ the global default; the same prefix works for installation, build, and preview c
 
 ```sh
 npm ci --ignore-scripts
-npm run check
 npm run source:acquire
-npm run content:stage
-npm run site:build
+npm run check:site
 ```
 
-`source:acquire` needs outbound HTTPS to GitHub; `content:stage` is offline after acquisition.
-Each successful stage prints a new directory. Its manifest records each edition's navigation
-groups and the selected Markdown files with their source revisions and hashes.
+`source:acquire` needs outbound HTTPS to GitHub. Once the pins are available, `check:site`
+runs offline. It follows gitlode's convention of composing validation with npm scripts.
+It runs `check`, `site:build`, `site:verify` and `search:verify` in order, stopping on failure
+so an older preview cannot pass for a failed build. CI keeps these steps separate for diagnostics.
+
+For the English source paths, revisions and hashes alone, run `npm run content:stage`
+and inspect `manifest.json` in the printed directory. The combined build stages its own inputs.
 
 ## Debug npm scripts in VS Code
 
@@ -170,11 +172,13 @@ covers publication after integration.
 
 ## Updating inputs
 
-Follow the [source update procedure](../operations/editions.md#review-a-source-update-pr)
-to compare upstream revisions before changing the pin. Review the
-[document inventory](../operations/publication.md#review-the-document-inventory) even when
-the current selection builds cleanly. Acquisition fetches Git objects into `.generated/source`
-and leaves `source.json` unchanged.
+Before changing a pin, follow the [source update procedure](../operations/editions.md#review-a-source-update-pr).
+`npm run source:review -- next` compares the pin with the configured ref. Supply a full
+branch or tag ref after the edition ID to review a different candidate. The command fetches
+both commits into `.generated/source`, lists Markdown changes and compares the entire
+candidate tree with the edition's navigation using the publication policy. It leaves the
+configuration and translations unchanged. Review the [document inventory](../operations/publication.md#review-the-document-inventory)
+even when the current selection builds cleanly.
 
 ## Validation
 
