@@ -13,10 +13,10 @@ Documents are organized by subject and purpose, not by a `durable` or `temporary
 The following homes contain maintained knowledge for development and operation:
 
 - [Architecture](design/architecture.md): component responsibilities, build execution, trust boundaries and failure behavior.
-- See [publication operations](operations/publication.md) to select and order documents through each edition's sidebar groups.
+- Use [edition operations](operations/editions.md) to change labels and public paths or [compare upstream revisions](operations/editions.md#compare-the-upstream-revisions) for a source update.
+- [Review the document inventory](operations/publication.md#review-the-document-inventory) and [edit the sidebar groups](operations/publication.md#edit-the-groups) to select and order documents.
 - [Translation operations](operations/translations.md): maintain Japanese translations and replace a destination edition's translations when preparing a release.
 - The [agent translation instructions](agents/translation.md) explain how to prepare Japanese translation PRs for human review.
-- [Edition operations](operations/editions.md): update edition labels, public paths and pinned inputs.
 - [Deployment and recovery](operations/deployment.md): publish an approved revision, verify HTTPS and recover a release.
 - [Development](contributing/development.md): supported workflows, tooling, and maintenance procedures.
 

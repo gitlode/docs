@@ -170,15 +170,11 @@ covers publication after integration.
 
 ## Updating inputs
 
-1. Resolve an explicitly chosen tag/branch using `git ls-remote --heads --tags https://github.com/gitlode/gitlode.git`.
-2. For annotated tags, use the peeled `^{}` commit, not the tag object's SHA.
-3. Update the requested ref and full commit in `config/<edition>/source.json` together.
-4. Acquire the pin. For a new stable release, follow the [edition update procedure](../operations/editions.md#review-a-source-update-pr)
-   to select a translation baseline. Stage, inspect the diff and manifest, and run checks.
-
-Review [publication changes](../operations/publication.md) in `config/<edition>/navigation.json`.
-Each path in a sidebar group selects a document for publication. Resolve broken links against
-the pinned tree without automatically adding linked documents.
+Follow the [source update procedure](../operations/editions.md#review-a-source-update-pr)
+to compare upstream revisions before changing the pin. Review the
+[document inventory](../operations/publication.md#review-the-document-inventory) even when
+the current selection builds cleanly. Acquisition fetches Git objects into `.generated/source`
+and leaves `source.json` unchanged.
 
 ## Validation
 
@@ -225,8 +221,10 @@ for publication and recovery.
   fetchable. The CLI exits nonzero; it does not silently use another branch or stale documents.
 - Missing selected file: inspect that exact commit's tree; document a semantic replacement before
   editing selection. Do not silently skip required files.
-- Git ownership errors: script Git calls use an invocation-scoped `safe.directory` for the exact
-  selected directory. They do not modify global Git configuration.
+- For Git ownership errors during a manual comparison, check who owns `.generated/source`.
+  Run Git as the checkout owner or, for a trusted directory, use the scripts' approach of
+  adding `-c "safe.directory=ABSOLUTE_PATH"` immediately after `git` for that command only.
+  Use the absolute path of the repository being read.
 - Unsafe generated directory: remove the symlink/junction manually after checking its target;
   do not bypass the containment check.
 - To clear generated files, verify the absolute target is this checkout's `.generated` directory

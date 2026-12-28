@@ -52,7 +52,7 @@ repository's tooling for setup and validation.
    [translation workflow](../operations/translations.md#add-or-correct-a-translation) shows the
    frontmatter format and how to review changes to the English.
 2. Run `npm run format:write`, then `npm run check`. Use the
-   [edition verification procedure](../operations/editions.md) for the rendered Japanese route
+   [edition verification procedure](../operations/editions.md#build-and-verify) for the rendered Japanese route
    and links. Check that both locales use the same anchors for corresponding sections. Follow
    the [verification process lifecycle](../contributing/development.md#verification-process-lifecycle)
    for any processes you start.

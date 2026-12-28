@@ -106,7 +106,7 @@ sourceSha256: "fbd39e7e496e507a5aa4774e4bc7a69afdb7a13ab9fd40cf125363ac974847df"
    Japanese remains accurate. Incorporate it into the publication branch after human review.
    The site displays a source-change notice while the old hash is in use. An unchanged file
    remains current across a commit change.
-5. Follow the [edition verification procedure](editions.md) to build the site and verify the
+5. Follow the [edition verification procedure](editions.md#build-and-verify) to build the site and verify the
    Japanese route, language switch, matching section anchors, links and examples. An absent
    translation file produces the English fallback with a Japanese notice. A translation file
    with missing or invalid frontmatter fails validation.
