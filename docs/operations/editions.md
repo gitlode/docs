@@ -16,15 +16,15 @@ links. Set its path to `develop` to move those pages under `/docs/develop/`. Bot
 editions are assembled into a fresh artifact. Changing paths creates no redirect from the old path.
 
 1. Edit only the fields needed. For a source update follow the [pin procedure](../contributing/development.md#updating-inputs)
-   and review selected files, changed links and translation hashes.
+   and review the [files selected in navigation.json](publication.md), changed links and translation hashes.
 2. Run `npm run check`. Acquire the pins with `npm run source:acquire` if needed. For a new stable
-   release, prepare the publication, navigation and translation changes in the source update PR.
+   release, prepare the navigation and translation changes in the source update PR.
 3. Run `npm run site:build`, `npm run site:verify` and `npm run search:verify`.
    Review the homepage links and version switch in both locales before release. For changes to
    edition paths or labels, follow the [homepage publication order](deployment.md#set-up-and-publish-the-homepage).
 
 Individual document routes follow the selected source paths. On an upstream move or rename,
-review selection, sidebar references and translation file paths together. Old document URLs may
+review the paths in `navigation.json` and the translation file paths together. Old document URLs may
 stop resolving after publication. Revisit redirects if a concrete compatibility need arises.
 
 ## Review a source update PR
@@ -44,13 +44,13 @@ cross-repository triggers if experience with this workflow shows a need.
 1. Start from a clean docs checkout. Record the edition's current ref and commit, the intended
    upstream ref and its resolved commit. For an annotated release tag, use its peeled commit.
    Compare the two upstream trees before editing the pin.
-2. Review the target edition's selected paths, sidebar entries and links against its new pin.
+2. Review the target edition's `navigation.json` and document links against its new pin.
    For a normal stable release, use a `next` revision suitable for the release as the starting
-   point for the publication list, sidebar and translations. For a maintenance release, consider
+   point for navigation and translations. For a maintenance release, consider
    the previous stable revision on that release line. Record the chosen basis in the PR. When
    the source edition in the PR checkout supplies the translation baseline, use
    [translation transfer](translations.md#transfer-between-editions) to replace the destination's
-   translations. Include the reviewed publication, navigation and translation diff with the pin.
+   translations. Include the reviewed navigation and translation diff with the pin.
 3. Commit the candidate inputs, then acquire, check, build and verify using the commands above.
    In the staging manifest, check the docs revision and dirty flag, each requested ref and
    resolved commit, and the canonical file hashes. In the combined build report, inspect the
@@ -64,8 +64,8 @@ cross-repository triggers if experience with this workflow shows a need.
 ## Register an edition
 
 Add its ID, unique public path and display label to `config/editions.json`. Set
-`defaultEdition` to choose the default preview. Provide the same source, publication and
-navigation files under `config/<id>/` as for the other editions. Acquire the pins, then
+`defaultEdition` to choose the default preview. Create `source.json` and
+[`navigation.json`](publication.md) under `config/<id>/`. Acquire the pins, then
 transfer translations into the new edition if available. Documents without translation files
 use English fallback. The combined build, language-specific edition links and search
 checks cover every registered edition.

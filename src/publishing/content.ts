@@ -4,7 +4,9 @@ import { join } from "node:path";
 
 import { parseSafeMarkdown, prepareMarkdown, routeFor, sourceTree } from "./markdown.ts";
 import { stage } from "./pipeline.ts";
+import type { NavigationGroup } from "./pipeline.ts";
 import { loadTranslation } from "./translations.ts";
+
 interface Document {
   sourcePath: string;
   stagedPath: string;
@@ -16,17 +18,13 @@ interface Edition {
   path?: string;
   label?: string;
   resolvedCommit: string;
+  groups: NavigationGroup[];
   documents: Document[];
 }
 interface Manifest {
   editions: Edition[];
 }
-interface Navigation {
-  groups: { label: string; files: string[] }[];
-}
-function json<T>(path: string): T {
-  return JSON.parse(readFileSync(path, "utf8")) as T;
-}
+
 /** Prepare selected content without importing a renderer or writing renderer-specific files. */
 export function prepareContent(
   root: string,
@@ -35,16 +33,16 @@ export function prepareContent(
   options: { staging?: string } = {},
 ) {
   const staging = options.staging ?? stage(root);
-  const manifest = json<Manifest>(join(staging, "manifest.json"));
+  const manifest: Manifest = JSON.parse(readFileSync(join(staging, "manifest.json"), "utf8"));
   const edition = manifest.editions.find((e) => e.name === editionName);
   if (!edition) throw new Error("Missing edition in staging manifest.");
+  if (!edition.groups) throw new Error("Missing staged navigation. Run staging again.");
   const tree = sourceTree(root, edition.resolvedCommit);
   const routes = new Map(
     edition.documents.map((doc) => [doc.sourcePath, routeFor(doc.sourcePath)]),
   );
   if (new Set([...routes.values()].map((route) => route.toLowerCase())).size !== routes.size)
     throw new Error("Published route collision.");
-  const navigation = json<Navigation>(join(root, "config", editionName, "navigation.json"));
   const pages = edition.documents.flatMap((doc) => {
     const content = readFileSync(join(staging, doc.stagedPath));
     if (createHash("sha256").update(content).digest("hex") !== doc.sha256)
@@ -78,7 +76,7 @@ export function prepareContent(
       };
     });
   });
-  const groups = navigation.groups.map((group) => ({
+  const groups = edition.groups.map((group) => ({
     label: group.label,
     pages: group.files.map((file) => {
       const page = pages.find((p) => p.sourcePath === file && p.locale === "en");

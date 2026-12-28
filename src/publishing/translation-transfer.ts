@@ -4,7 +4,6 @@ import {
   lstatSync,
   mkdtempSync,
   openSync,
-  readFileSync,
   renameSync,
   rmSync,
   unlinkSync,
@@ -14,13 +13,12 @@ import { dirname, join } from "node:path";
 
 import { prepareMarkdown, prepareTransferLinks, sourceTree } from "./markdown.ts";
 import {
+  loadNavigation,
   loadSources,
   readDocument,
   safeDirectory,
   validateEdition,
-  validatePublication,
 } from "./pipeline.ts";
-import type { Publication } from "./pipeline.ts";
 import { loadTranslation, serializeTranslation } from "./translations.ts";
 
 function replaceDirectory(target: string, replacement: string, previous: string) {
@@ -62,10 +60,7 @@ export function transferTranslations(
   const fd = openSync(lock, "wx");
   try {
     writeFileSync(fd, `${process.pid}\n`);
-    const publication: Publication = JSON.parse(
-      readFileSync(join(root, "config", to, "publication.json"), "utf8"),
-    );
-    validatePublication(publication);
+    const { files } = loadNavigation(root, to);
     const originTree = sourceTree(root, origin.commit);
     const destinationTree = sourceTree(root, destination.commit);
     const pending = mkdtempSync(join(generated, `transfer-${to}-`));
@@ -77,7 +72,7 @@ export function transferTranslations(
       const routes = new Map<string, string>();
       let copied = 0;
       let review = 0;
-      for (const sourcePath of publication.files) {
+      for (const sourcePath of files) {
         const { sha256 } = readDocument(join(generated, "source"), destination.commit, sourcePath);
         const translation = loadTranslation(root, from, sourcePath, sha256);
         if (translation.status === "missing") continue;
@@ -111,7 +106,7 @@ export function transferTranslations(
         to,
         copied,
         review,
-        missing: publication.files.length - copied,
+        missing: files.length - copied,
       };
     } finally {
       // Keep the backup if a failed installation could not restore it.

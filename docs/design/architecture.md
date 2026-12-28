@@ -21,7 +21,7 @@ pinned commit and detecting changes to a translation's English source.
 
 ### Publishing and maintenance rules
 
-- **Explicit publication.** Each edition has a list of permitted documents. Sidebar groups can order or omit entries from that list. Following a Markdown link never adds a document to it.
+- **Explicit publication.** Each edition publishes exactly the upstream documents listed in its [navigation groups](#document-selection-and-navigation). Following a Markdown link never adds a document.
 - **Edition-independent processing.** The edition ID selects configuration. The public path, display label and upstream revision are separate fields. Keeping a released edition's navigation fixed is an [operating policy](../operations/editions.md#stable-release-policy). All editions use the same build and translation rules.
 - **Traceable inputs.** The gitlode project owns the English source. This repository owns configuration, translations and renderer code. Transformations apply to generated copies. The staging manifest and per-edition reports identify the inputs used for each page.
 - **Predictable operation.** A maintainer chooses the revision to publish and the source and destination of a translation transfer. The build can detect that English text changed. A reviewer decides whether the translation conveys its meaning.
@@ -90,6 +90,23 @@ The organization site workflow builds and publishes only the homepage artifact f
 See [deployment and recovery](../operations/deployment.md).
 
 ## Content model
+
+### Document selection and navigation
+
+Every published guide belongs in the sidebar. Keeping a second list of paths would require
+maintainers to keep both lists in sync. Each edition therefore defines its selection and
+reading order once in `config/<edition>/navigation.json`. Revisit this choice if a specific
+guide needs a public URL without a sidebar entry.
+
+[`loadNavigation`](../../src/publishing/pipeline.ts) reads the groups in order, concatenates
+their `files` arrays and validates the selection across all groups. Staging reads the pinned
+files in that order and records the groups in the same manifest (schema version 2).
+The configuration hash covers the source settings and the ordered groups, including their
+labels. Content preparation uses this snapshot for both the pages and the sidebar. A navigation
+change made after staging takes effect on the next run. Each locale's landing page lists the
+documents in staging order.
+[Translation transfer](../operations/translations.md#transfer-between-editions) uses the same
+loader to select the destination edition's files.
 
 ### Document identity and links
 

@@ -61,7 +61,7 @@ export function loadTranslation(
   currentSha256: string,
 ): TranslationResult {
   validateEdition(edition);
-  validatePublication({ files: [sourcePath] });
+  validatePublication([sourcePath]);
   validateHash(currentSha256);
 
   const translationPath = `translations/ja/${edition}/${sourcePath}`;

@@ -14,7 +14,8 @@ export interface Sources {
   defaultEdition?: string;
   editions: Record<string, Source>;
 }
-export interface Publication {
+export interface NavigationGroup {
+  label: string;
   files: string[];
 }
 
@@ -69,6 +70,7 @@ export function git(repository: string, args: string[]): Buffer {
 
 export function validatePath(path: string): string {
   if (
+    typeof path !== "string" ||
     !/^[A-Za-z0-9_./-]+$/.test(path) ||
     isAbsolute(path) ||
     path.split("/").some((part) => !part || part === "." || part === "..") ||
@@ -79,9 +81,8 @@ export function validatePath(path: string): string {
   return path;
 }
 
-export function validatePublication(publication: Publication): void {
-  const files = publication.files;
-  if (!Array.isArray(files) || !files.length) throw new Error("Publication must select files.");
+export function validatePublication(files: string[]): void {
+  if (!files.length) throw new Error("Publication must select files.");
   const seen = new Set<string>();
   for (const file of files) {
     validatePath(file);
@@ -97,6 +98,21 @@ export function validatePublication(publication: Publication): void {
     if (seen.has(file.toLowerCase())) throw new Error(`Duplicate publication path: ${file}`);
     seen.add(file.toLowerCase());
   }
+}
+
+export function loadNavigation(root: string, edition: string) {
+  validateEdition(edition);
+  const path = join(root, "config", edition, "navigation.json");
+  const navigation = JSON.parse(readFileSync(path, "utf8")) as { groups: NavigationGroup[] };
+  if (!Array.isArray(navigation?.groups)) throw new Error(`Expected groups in ${path}.`);
+  const { groups } = navigation;
+  const files = groups.flatMap((group, index) => {
+    if (typeof group?.label !== "string" || !group.label.trim() || !Array.isArray(group.files))
+      throw new Error(`Expected a label and files array in ${path} at groups[${index}].`);
+    return group.files;
+  });
+  validatePublication(files);
+  return { groups, files };
 }
 
 export function validateSources(sources: Sources): void {
@@ -220,16 +236,14 @@ export function stage(root: string, sources: Sources = loadSources(root)): strin
   const repository = join(root, ".generated", "source");
   // Validate all inputs before creating a run; previous runs remain intact.
   const editions = Object.entries(sources.editions).map(([name, source]) => {
-    const publication: Publication = JSON.parse(
-      readFileSync(join(root, "config", name, "publication.json"), "utf8"),
-    );
-    validatePublication(publication);
+    const { groups, files } = loadNavigation(root, name);
     const commit = resolveCommit(repository, source.commit);
     return {
       name,
       ...source,
       commit,
-      documents: publication.files.map((path) => ({
+      groups,
+      documents: files.map((path) => ({
         path,
         ...readDocument(repository, commit, path),
       })),
@@ -249,7 +263,7 @@ export function stage(root: string, sources: Sources = loadSources(root)): strin
     /* An exported source archive has no Git revision. */
   }
   const manifest = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     repository: sources.repository,
     docsRevision,
     docsDirty,
@@ -257,7 +271,7 @@ export function stage(root: string, sources: Sources = loadSources(root)): strin
       .update(
         JSON.stringify({
           sources,
-          selections: editions.map((e) => e.documents.map((d) => d.path)),
+          navigation: editions.map((e) => e.groups),
         }),
       )
       .digest("hex"),
@@ -267,6 +281,7 @@ export function stage(root: string, sources: Sources = loadSources(root)): strin
       label: edition.label,
       requestedRef: edition.ref,
       resolvedCommit: edition.commit,
+      groups: edition.groups,
       documents: edition.documents.map((document) => {
         const outputPath = `${edition.name}/en/${document.path}`;
         const parent = safeDirectory(output, outputPath.slice(0, outputPath.lastIndexOf("/")));

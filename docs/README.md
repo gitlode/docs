@@ -13,7 +13,7 @@ Documents are organized by subject and purpose, not by a `durable` or `temporary
 The following homes contain maintained knowledge for development and operation:
 
 - [Architecture](design/architecture.md): component responsibilities, build execution, trust boundaries and failure behavior.
-- [Publication operations](operations/publication.md): select documents and maintain edition-specific sidebars.
+- See [publication operations](operations/publication.md) to select and order documents through each edition's sidebar groups.
 - [Translation operations](operations/translations.md): maintain Japanese translations and replace a destination edition's translations when preparing a release.
 - The [agent translation instructions](agents/translation.md) explain how to prepare Japanese translation PRs for human review.
 - [Edition operations](operations/editions.md): update edition labels, public paths and pinned inputs.

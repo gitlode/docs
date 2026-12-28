@@ -18,6 +18,7 @@ import test from "node:test";
 import { prepareContent } from "../src/publishing/content.ts";
 import {
   git,
+  loadNavigation,
   loadSources,
   readDocument,
   resolveCommit,
@@ -27,13 +28,18 @@ import {
   validatePublication,
   validateSources,
 } from "../src/publishing/pipeline.ts";
-import type { Sources } from "../src/publishing/pipeline.ts";
+import type { NavigationGroup, Sources } from "../src/publishing/pipeline.ts";
 import { transferTranslations } from "../src/publishing/translation-transfer.ts";
 import { loadTranslation, serializeTranslation } from "../src/publishing/translations.ts";
 
 const scratch = safeDirectory(resolve("."), ".generated/tests");
 const file = "packages/gitlode/docs/usage.md";
 const repositoryUrl = "https://github.com/gitlode/gitlode.git";
+
+function writeNavigation(root: string, edition: string, groups: NavigationGroup[]) {
+  const directory = safeDirectory(root, "config/" + edition);
+  writeFileSync(join(directory, "navigation.json"), JSON.stringify({ groups }));
+}
 
 function fixture() {
   const root = mkdtempSync(join(scratch, "fixture-"));
@@ -62,12 +68,7 @@ function fixture() {
     },
   };
   for (const edition of ["stable", "next"]) {
-    const directory = safeDirectory(root, "config/" + edition);
-    writeFileSync(join(directory, "publication.json"), JSON.stringify({ files: [file] }));
-    writeFileSync(
-      join(directory, "navigation.json"),
-      JSON.stringify({ groups: [{ label: "Guides", files: [file] }] }),
-    );
+    writeNavigation(root, edition, [{ label: "Guides", files: [file] }]);
   }
   return { root, repository, sources, commit };
 }
@@ -108,28 +109,49 @@ test("publication excludes agent, handoff, executable MDX and duplicate paths", 
     "packages/gitlode/docs/design/test.mdx",
     "packages/gitlode/docs/design/agents/README.md",
   ]) {
-    assert.throws(() => validatePublication({ files: [path] }), /policy/);
+    assert.throws(() => validatePublication([path]), /policy/);
   }
-  assert.throws(() => validatePublication({ files: [file, file] }), /Duplicate/);
-  assert.throws(() => validatePublication({ files: [] }), /select/);
+  assert.throws(() => validatePublication([file, file]), /Duplicate/);
+  assert.throws(() => validatePublication([]), /select/);
 });
 
-test("configured navigation is a subset of explicit publication", () => {
-  const sources = loadSources(".");
-  for (const id of Object.keys(sources.editions)) {
-    const publication = JSON.parse(readFileSync(join("config", id, "publication.json"), "utf8"));
-    validatePublication(publication);
-    const navigation = JSON.parse(readFileSync(join("config", id, "navigation.json"), "utf8"));
-    for (const group of navigation.groups)
-      for (const path of group.files) assert.ok(publication.files.includes(path));
+test("every registered edition selects publishable files through its navigation", () => {
+  for (const id of Object.keys(loadSources(".").editions)) {
+    assert.ok(loadNavigation(".", id).files.length > 0);
   }
 });
 
-test("next selection and navigation edits leave stable documents, links and sidebar intact", () => {
+test("navigation rejects malformed groups and validates the entire selection before staging", () => {
+  const { root, sources } = fixture();
+  const path = join(root, "config/stable/navigation.json");
+  for (const groups of [
+    null,
+    [null],
+    [{ label: " ", files: [file] }],
+    [{ label: "Guides", files: file }],
+  ]) {
+    writeFileSync(path, JSON.stringify({ groups }));
+    assert.throws(() => loadNavigation(root, "stable"), /navigation\.json/);
+  }
+  writeFileSync(path, JSON.stringify({ groups: [{ label: "Guides", files: [null] }] }));
+  assert.throws(() => loadNavigation(root, "stable"), /Unsafe/);
+  writeNavigation(root, "stable", []);
+  assert.throws(() => stage(root, sources), /select/);
+  writeNavigation(root, "stable", [{ label: "Guides", files: ["AGENTS.md"] }]);
+  assert.throws(() => stage(root, sources), /policy/);
+  writeNavigation(root, "stable", [
+    { label: "Guides", files: ["packages/gitlode/docs/design/README.md"] },
+    { label: "Design", files: ["packages/gitlode/docs/design/readme.md"] },
+  ]);
+  assert.throws(() => stage(root, sources), /Duplicate/);
+  assert.deepEqual(readdirSync(join(root, ".generated")), ["source"]);
+});
+
+test("next navigation selects and orders both locales without changing stable or following links", () => {
   const { root, repository, sources } = fixture();
   const guide = "packages/gitlode/docs/profiling.md";
   writeFileSync(join(repository, guide), "# Profiling");
-  writeFileSync(join(repository, file), "# Usage\\n\\n[Profiling](profiling.md)");
+  writeFileSync(join(repository, file), "# Usage\n\n[Profiling](profiling.md)");
   git(repository, ["add", "."]);
   git(repository, [
     "-c",
@@ -157,26 +179,59 @@ test("next selection and navigation edits leave stable documents, links and side
     const { pages, navigation } = prepareContent(root, id, "/", { staging: stage(root, sources) });
     return { pages, navigation };
   }
-  transferTranslations(root, "next", "stable", sources);
   const stable = content("stable");
+  const originalNext = content("next");
   assert.ok(stable.pages.every((page) => page.sourcePath === file));
-  writeFileSync(
-    join(root, "config/next/publication.json"),
-    JSON.stringify({ files: [file, guide] }),
-  );
-  writeFileSync(
-    join(root, "config/next/navigation.json"),
-    JSON.stringify({ groups: [{ label: "Next only", files: [guide, file] }] }),
-  );
+  writeNavigation(root, "next", [
+    { label: "Next only", files: [guide] },
+    { label: "Guides", files: [file] },
+  ]);
   const next = content("next");
+  for (const locale of ["en", "ja"]) {
+    const pages = next.pages.filter((page) => page.locale === locale);
+    assert.deepEqual(
+      pages.map((page) => page.sourcePath),
+      [guide, file],
+    );
+  }
   assert.equal(
     next.pages.find((page) => page.sourcePath === guide && page.locale === "ja")?.status,
     "current",
   );
-  assert.equal(next.navigation[0].pages[0].route, "profiling/");
-  assert.ok(next.pages[0].markdown.includes("/en/profiling/"));
-  assert.ok(stable.pages[0].markdown.includes("github.com/gitlode/gitlode/blob/"));
+  assert.deepEqual(
+    next.navigation.map((group) => group.label),
+    ["Next only", "Guides"],
+  );
+  assert.deepEqual(
+    next.navigation.flatMap((group) => group.pages.map((page) => page.route)),
+    ["profiling/", "usage/"],
+  );
+  assert.ok(
+    next.pages.find((page) => page.route === "en/usage/")?.markdown.includes("/en/profiling/"),
+  );
+  assert.ok(
+    stable.pages[0].markdown.includes(`github.com/gitlode/gitlode/blob/${commit}/${guide}`),
+  );
+  const transfer = transferTranslations(root, "next", "stable", sources);
+  assert.equal(transfer.copied, 0);
+  assert.equal(transfer.missing, 1);
   assert.deepEqual(content("stable"), stable);
+  writeNavigation(root, "next", [{ label: "Guides", files: [file] }]);
+  assert.deepEqual(content("next"), originalNext);
+  assert.ok(existsSync(join(root, guideTranslation)));
+});
+
+test("staging captures the sidebar and includes group labels in the configuration hash", () => {
+  const { root, sources } = fixture();
+  const before = stage(root, sources);
+  writeNavigation(root, "next", [{ label: "Getting started", files: [file] }]);
+  const after = stage(root, sources);
+  const hash = (run: string) =>
+    JSON.parse(readFileSync(join(run, "manifest.json"), "utf8")).configSha256;
+  assert.notEqual(hash(before), hash(after));
+  const sidebar = (staging: string) => prepareContent(root, "next", "/", { staging }).navigation;
+  assert.equal(sidebar(before)[0].label, "Guides");
+  assert.equal(sidebar(after)[0].label, "Getting started");
 });
 
 test("transfer replaces destination translations, removes unused files, and preserves checked hashes", () => {
@@ -208,14 +263,11 @@ test("transfer replaces destination translations, removes unused files, and pres
   assert.equal(readFileSync(nextPath, "utf8"), correction);
 });
 
-test("transfer applies the destination publication list for any registered edition", () => {
+test("transfer selects files from the destination navigation for any registered edition", () => {
   const { root, sources, repository, commit, nextPath } = transferFixture();
   const hash = readDocument(repository, commit, file).sha256;
   sources.editions.lts = { ...sources.editions.next, path: "lts" };
-  writeFileSync(
-    join(safeDirectory(root, "config/lts"), "publication.json"),
-    JSON.stringify({ files: [file] }),
-  );
+  writeNavigation(root, "lts", [{ label: "Guides", files: [file] }]);
   writeFileSync(nextPath, serializeTranslation("# Japanese", hash));
   writeFileSync(
     join(dirname(nextPath), "profiling.md"),
@@ -262,10 +314,15 @@ test("invalid transfer input leaves the previous translation directory intact", 
     /Invalid translation frontmatter/,
   );
   unlinkSync(nextPath);
-  writeFileSync(
-    join(root, "config/stable/publication.json"),
-    JSON.stringify({ files: ["packages/gitlode/docs/profiling.md"] }),
-  );
+  writeNavigation(root, "stable", [
+    { label: "First", files: [file] },
+    { label: "Second", files: [file] },
+  ]);
+  assert.throws(() => transferTranslations(root, "next", "stable", sources), /Duplicate/);
+  assert.deepEqual(readFileSync(stableCopy), previous);
+  writeNavigation(root, "stable", [
+    { label: "Guides", files: ["packages/gitlode/docs/profiling.md"] },
+  ]);
   assert.throws(() => transferTranslations(root, "next", "stable", sources), /selected file/);
   assert.deepEqual(readFileSync(stableCopy), previous);
 });
@@ -366,10 +423,9 @@ test("missing selected files and invalid revisions fail with actionable errors",
     () => readDocument(repository, commit, "packages/gitlode/docs/profiling.md"),
     /Missing or non-regular/,
   );
-  writeFileSync(
-    join(root, "config/next/publication.json"),
-    JSON.stringify({ files: [file, "packages/gitlode/docs/profiling.md"] }),
-  );
+  writeNavigation(root, "next", [
+    { label: "Guides", files: [file, "packages/gitlode/docs/profiling.md"] },
+  ]);
   assert.throws(() => stage(root, sources), /Missing/);
   assert.deepEqual(readdirSync(join(root, ".generated")), ["source"]);
 });
