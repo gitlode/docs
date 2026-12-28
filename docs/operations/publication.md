@@ -80,6 +80,7 @@ directory resolve to the same route. Other selected guides use their source-rela
 Relative links to selected documents become site links. Links to other existing upstream
 files and directories point to the pinned revision on GitHub. Links never expand the
 selection. A missing upstream target fails the build. Imported images remain unsupported.
+If a link opens the wrong page or section, [trace its path and fragment](../design/links.md#diagnose-a-broken-link).
 
 After a [successful combined build](editions.md#build-and-verify), compare the result with your selection.
 Check both locales for the expected pages, sidebar groups, landing page order and link targets,
