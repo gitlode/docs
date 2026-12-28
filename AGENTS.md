@@ -1,15 +1,17 @@
 # Agent instructions
 
-Read [the documentation guide](docs/README.md), [architecture](docs/design/architecture.md), and
-[development workflow](docs/contributing/development.md) before changing implementation.
+Before changing implementation, read the [documentation guide](docs/README.md),
+[architecture](docs/design/architecture.md) and [development workflow](docs/contributing/development.md).
+Use the [design principles](docs/design/architecture.md#design-principles) to evaluate proposed changes.
 
+For edition updates, follow [edition operations](docs/operations/editions.md) and
+[publication operations](docs/operations/publication.md).
 For Japanese translation tasks, follow the [agent translation instructions](docs/agents/translation.md).
 
 - Write durable documentation, LLM-oriented documents, and code comments in English.
 - Prefer TypeScript where the framework provides useful type support, including Vue SFC scripts.
   Include migrated code in type checks; do not force TypeScript where usable type information is absent.
 - Keep canonical English documentation upstream; transform only generated copies.
-- Never expand publication by following links automatically. Keep publication and navigation separate.
 - Treat imported Markdown as untrusted input. Do not execute upstream code or enable executable MDX.
 - Keep generated sources, test fixtures, and build output under ignored `.generated/`.
 - Production launch and changes

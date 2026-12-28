@@ -2,9 +2,10 @@
 
 Each edition brings together three inputs. The **English original** belongs to the
 [gitlode project](https://github.com/gitlode/gitlode). To correct it, change the upstream document.
-The **Japanese translation** belongs to this repository. The **edition configuration**, also
-maintained here, identifies the upstream commit, selects the documents to publish and arranges
-them in the sidebar. You can change the sidebar order independently of the source file layout.
+The **Japanese translation** belongs to this repository. The **edition configuration** starts
+with the registry in `config/editions.json`. Under `config/<edition>/`, `source.json` pins the
+upstream commit and [`navigation.json`](operations/publication.md) lists the documents to publish
+in the order readers see them in the sidebar and on each language's landing page.
 
 ## From source to GitHub Pages
 
@@ -24,9 +25,8 @@ flowchart TD
 
     upstream --> stage
     config --> stage
-    stage --> build
+    stage -->|Selected files and navigation groups| build
     translations --> build
-    config -->|Sidebar and edition settings| build
     build --> verify
     verify -->|Approved publish run| pages["GitHub Pages"]
 ```
@@ -60,12 +60,12 @@ rebuilding. For automated checks, see [development and validation](contributing/
 
 ## Where to work
 
-| Directory            | What you will find there                                                                                                                                                                  |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `config/`            | Edition paths and labels, source pins, publication lists and sidebar order. See [edition operations](operations/editions.md) and [publication and navigation](operations/publication.md). |
-| `translations/ja/`   | Japanese Markdown with frontmatter recording the checked English source hash.                                                                                                             |
-| `src/` and `test/`   | The publishing pipeline, build commands and their tests. See the [architecture](design/architecture.md).                                                                                  |
-| `site/vitepress/`    | The VitePress configuration and Vue theme used to render the site.                                                                                                                        |
-| `.github/workflows/` | The GitHub Actions workflows for validation and publication.                                                                                                                              |
-| `.generated/`        | Local copies of upstream sources, intermediate files and built previews. The build tools create these files and Git ignores them.                                                         |
-| `docs/`              | Guides for developing and operating the documentation system. See the [documentation index](README.md).                                                                                   |
+| Directory            | What you will find there                                                                                                                                                |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `config/`            | Edition paths, labels, source pins and navigation groups. See [edition operations](operations/editions.md) and [publication and navigation](operations/publication.md). |
+| `translations/ja/`   | Japanese Markdown with frontmatter recording the checked English source hash.                                                                                           |
+| `src/` and `test/`   | The publishing pipeline, build commands and their tests. See the [architecture](design/architecture.md).                                                                |
+| `site/vitepress/`    | The VitePress configuration and Vue theme used to render the site.                                                                                                      |
+| `.github/workflows/` | The GitHub Actions workflows for validation and publication.                                                                                                            |
+| `.generated/`        | Local copies of upstream sources, intermediate files and built previews. The build tools create these files and Git ignores them.                                       |
+| `docs/`              | Guides for developing and operating the documentation system. See the [documentation index](README.md).                                                                 |

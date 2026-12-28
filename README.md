@@ -11,7 +11,7 @@ Read the [gitlode documentation](https://gitlode.github.io/docs/) on GitHub Page
 Start with the [system overview and local preview](docs/overview.md) to see where the published content comes from.
 
 - [Update an edition](docs/operations/editions.md) when promoting a release or updating the development version.
-- [Manage publication and navigation](docs/operations/publication.md) to select documents and arrange the sidebar.
+- [Edit the sidebar groups](docs/operations/publication.md) to choose which documents to publish and in what order.
 - [Maintain translations](docs/operations/translations.md) to add, review or carry Japanese translations between editions.
 - [Publish and recover the site](docs/operations/deployment.md) to deploy a reviewed revision, verify it on GitHub Pages or restore a previous release.
 

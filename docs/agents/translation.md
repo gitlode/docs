@@ -5,12 +5,14 @@ Use these instructions for Japanese translation tasks in this repository. The
 
 ## Select documents
 
-Use the requested edition's `config/<edition>/publication.json` and `config/<edition>/source.json`.
-For specific documents, use the requested canonical paths in the publication list. For
-`untranslated`, select published documents whose Japanese files are absent. For `all`, inspect the
-whole publication list and work on missing translations and translations whose checked hash
-differs from the pinned English file. A request may explicitly include a revision of a current
-translation.
+Read the pin in `config/<edition>/source.json` and collect the canonical paths from every
+group's `files` array in `config/<edition>/navigation.json`. These are the edition's
+[published documents](../operations/publication.md).
+
+For specific documents, match the requested paths against that selection. For `untranslated`,
+select published documents whose Japanese files are absent. For `all`, check the full selection
+for missing translations and translations whose checked hash differs from the pinned English
+file. A request may explicitly include a revision of a current translation.
 
 Choose PR boundaries that make the changes easy to review. Documents that share terminology or
 explanations can go in one PR. Open separate PRs for unrelated groups. Keep each PR scoped to

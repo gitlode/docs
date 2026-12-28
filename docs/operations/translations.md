@@ -1,7 +1,8 @@
 # Maintain a Japanese translation
 
-Select the edition and canonical path in its publication list. The pinned English Git blob
-is the reference for that edition. A release can ship with missing translations.
+Find the canonical path in the edition's [navigation groups](publication.md#edit-the-groups).
+The pinned English Git blob is the reference for that edition. A release can ship with
+missing translations.
 
 ## Decide whether to publish
 
@@ -54,9 +55,10 @@ It replaces every file under `translations/ja/<to>/`, including drafts and unref
 Git history can restore committed contents. Commit or save any work in the destination directory
 before running the transfer on the PR branch.
 
-Acquire the configured pins, then run `npm run translations:transfer -- --from next --to stable`.
-Both arguments accept any registered edition ID. The command matches each path in the destination
-publication list to a translation file in the source edition. It copies the matching translation
+Review `config/<to>/navigation.json` and acquire the configured pins, then run
+`npm run translations:transfer -- --from next --to stable`. Both arguments accept any
+registered edition ID. The command looks for a source translation for each path in the
+destination edition's navigation groups. It copies the matching translation
 with its checked English SHA-256 in frontmatter. Relative links to targets that exist only at
 the origin become links at that pinned upstream commit. Readers see a source-change notice
 when the checked hash differs from the destination English file. Pages without a matching

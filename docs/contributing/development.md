@@ -18,8 +18,8 @@ npm run site:build
 ```
 
 `source:acquire` needs outbound HTTPS to GitHub; `content:stage` is offline after acquisition.
-Each successful stage prints a new directory. Its manifest lists the raw Markdown files selected
-by each edition's publication configuration, with their source revisions and hashes.
+Each successful stage prints a new directory. Its manifest records each edition's navigation
+groups and the selected Markdown files with their source revisions and hashes.
 
 ## Debug npm scripts in VS Code
 
@@ -176,8 +176,9 @@ covers publication after integration.
 4. Acquire the pin. For a new stable release, follow the [edition update procedure](../operations/editions.md#review-a-source-update-pr)
    to select a translation baseline. Stage, inspect the diff and manifest, and run checks.
 
-Use exact file paths in `config/<edition>/publication.json`; adding to the sidebar is a separate edit in
-`config/<edition>/navigation.json`. Never follow all links or publish a whole repository to avoid failures.
+Review [publication changes](../operations/publication.md) in `config/<edition>/navigation.json`.
+Each path in a sidebar group selects a document for publication. Resolve broken links against
+the pinned tree without automatically adding linked documents.
 
 ## Validation
 
