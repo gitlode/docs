@@ -10,12 +10,14 @@ The [shared overview](../overview.md) covers the repository layout and local pre
 
 ## Design principles
 
-**Keep publishing as simple as possible.** The documentation system
-publishes gitlode's documentation in a form that is easy to use when
-using or developing gitlode. To keep the project's development effort
-focused on gitlode itself, reuse existing software wherever possible.
-Use VitePress as the static site generator and keep the custom code that
-coordinates the build and fills gaps in VitePress as simple as possible.
+**Keep publishing as simple as possible.** This site helps people adopt, use and contribute to
+gitlode. Limit the system to gitlode's publishing needs so that developers can spend more time
+improving gitlode itself.
+
+Start with the capabilities of existing software. For example, configure VitePress to render
+pages, display the sidebar and provide local search. Write only the code needed to connect
+these components and meet requirements they leave open, such as reading selected files at a
+pinned commit and detecting changes to a translation's English source.
 
 ### Publishing and maintenance rules
 
