@@ -30,12 +30,10 @@ Update the corresponding operating or development guide when changing a maintain
 
 The following homes contain tracked working material with a limited purpose:
 
-- `handoff/`: [current continuation notes](handoff/current.md) for human/LLM and
+- `handoff/`: [current continuation notes](handoff/*.md) for human/LLM and
   session-to-session transfer. Link to canonical docs instead of restating their contracts.
 - `proposals/`: [development environment feedback](proposals/development-environment.md)
   and future suggestions from this project to gitlode itself.
-
-The [production launch record](handoff/production-readiness.md#p5-deployment-verification-and-recovery) identifies the first verified deployment.
 
 Temporary does not mean disposable before review. Keep active evidence and proposals in Git.
 Each working document should identify status, owner or decision authority, next action, and its

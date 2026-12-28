@@ -58,7 +58,6 @@ The owner authorizes the first documentation launch. A maintainer uses
 3. Record the publish run URL, docs SHA, edition pins and hosted verification result in the
    release PR or release record. The deploy run's **Verified Pages candidate** summary lists
    the SHA and edition pins. Mark a release known-good only after the hosted checks pass.
-   For an example, see the [first verified deployment](../handoff/production-readiness.md#p5-deployment-verification-and-recovery).
 
 ## Verify the hosted release
 
@@ -73,8 +72,7 @@ Start at the deploy job's environment URL. Open the following directly over HTTP
   with the local preview of the approved revision. Search for `CLI` in each edition and locale,
   then open a result and check its page and fragment. Check the browser network panel for failed
   same-site asset requests.
-- A nonexistent path and excluded paths such as `/docs/config/editions.json`,
-  `/docs/.generated/preview.json` and `/docs/docs/handoff/current.md` should return HTTP 404.
+- A nonexistent path and excluded paths should return HTTP 404.
 
 ## Recover a release
 
