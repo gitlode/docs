@@ -1,96 +1,66 @@
-# Publish and recover the Pages sites
+# GitHub Pages への公開と復旧
 
-The product homepage at `https://gitlode.github.io/` is the organization site. The documentation at
-`https://gitlode.github.io/docs/` is the `gitlode/docs` project site. Review both in the
-[local preview](../contributing/development.md#site-builds-and-preview) and use the CI results to
-review the PR. Each site's deployment job uses its repository's `github-pages` environment and
-holds the Pages and OIDC write permissions.
+[変更の検証](README.md#変更を検証する)と PR のレビューを終え、`main` にマージした変更を公開します。
+対象は2つのサイトです。両方に反映する場合は同じ `gitlode/docs` のコミットを使います。
 
-## Set up and publish the homepage
+| 変更内容                                          | 公開先と実行順                                                                                                                 |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| 原文、掲載対象、サイドバー、訳文のみ              | [ドキュメント](#ドキュメントを公開する)（`/docs/`）                                                                            |
+| ホームページのみ                                  | [ホームページ](#ホームページを公開する)（`/`）                                                                                 |
+| 版の追加・URL・表示名の変更など、両方に関わる変更 | [ドキュメント](#ドキュメントを公開する)を先に公開し、リンク先の応答を確認してから[ホームページ](#ホームページを公開する)を公開 |
 
-1. Merge the reviewed change to `gitlode/docs` and record its full `main` commit SHA after CI passes.
-   For the first homepage release, confirm the edition links already resolve under the hosted `/docs/`.
-2. The organization owner creates the public `gitlode/gitlode.github.io` repository or prepares
-   its existing `main` branch. In **Settings → Pages → Build and deployment**, choose **GitHub Actions**.
-3. Copy the [homepage workflow template](../../.github/pages/deploy-homepage.yml) to
-   `.github/workflows/deploy-homepage.yml` on `main` in `gitlode/gitlode.github.io`. The workflow
-   builds the homepage from the supplied `gitlode/docs` revision and deploys it using the organization
-   site's Pages permissions.
-4. On the organization site repository, open **Actions → Deploy homepage → Run workflow**. Select
-   `main`, enter the approved `gitlode/docs` commit as `docs_sha` and run it. After deployment, open
-   `https://gitlode.github.io/` and follow each edition and language link. Record the workflow run
-   and source SHA.
-5. After the homepage is live, [publish the documentation revision](#publish-an-approved-revision)
-   that points the `gitlode` header title to `/`. Confirm the title opens the homepage from an edition.
+初めての公開は[初期設定](#初めて公開する場合)を確認します。障害時は[復旧手順](#公開に失敗したとき)に進みます。
 
-For later edition path changes, publish the destination pages first, then run **Deploy homepage**
-with the corresponding source SHA and verify the links again. For a homepage-only change, run
-**Deploy homepage** with the approved revision. Recover the homepage by dispatching the workflow
-with a previous verified `gitlode/docs` SHA and checking its edition links against the live `/docs/`.
+## 公開するコミットを確認する
 
-## Before the first launch
+1. [Documentation validation](https://github.com/gitlode/docs/actions/workflows/ci.yml) で `gitlode/docs` の **マージ後の `main`** に対する **Test and Build** の成功を確認します。
+2. 対象コミットの完全な SHA（40桁）を記録し、オーナーの承認を得ます。ワークフローにはこの SHA を入力します。英語原文のコミットや PR ブランチの SHA と取り違えないようにします。
 
-The owner authorizes the first documentation launch. A maintainer uses
-[Deploy documentation](../../.github/workflows/deploy.yml) to publish the approved revision.
+## ドキュメントを公開する
 
-1. Review the production changes, wait for the **Test and Build** PR check and squash merge into `main`.
-   Record the **full main commit SHA** after the merge.
-2. In [Settings → Pages](https://github.com/gitlode/docs/settings/pages), confirm the
-   publishing source is **GitHub Actions** and the custom domain is empty. The expected
-   site is `https://gitlode.github.io/docs/`.
-3. The public GitHub API on 2026-11-19 showed the existing `github-pages` environment
-   allowed the `main` branch only and listed no required reviewer. Recheck if those
-   settings change. The owner can add reviewer protection if they want an additional
-   approval for every deployment. Direct manual dispatch otherwise requires repository write access.
+1. `gitlode/docs` の [Deploy documentation](https://github.com/gitlode/docs/actions/workflows/deploy.yml) で **Run workflow** を開きます。
+2. ブランチ `main` を選び、`publish_sha` に承認済みの SHA を指定します。実行時の `main` と一致しない場合は停止します。`main` が進んでいたら、新しいコミットを改めて確認して承認を得ます。
+3. 環境の承認が設定されていれば承認を待ち、`deploy` ジョブの成功を確認します。[ワークフロー](../../.github/workflows/deploy.yml)は全版をビルド・検証し、同じ実行で生成した `dist/docs/` を公開します。
+4. 実行結果の **Verified Pages candidate** にある docs の SHA と各版の原文の固定先を記録し、[本番の確認](#本番で確認する)に進みます。
 
-## Publish an approved revision
+## ホームページを公開する
 
-1. In [Actions → Documentation validation](https://github.com/gitlode/docs/actions/workflows/ci.yml),
-   confirm **Test and Build** succeeded for the current **main** commit and record its full SHA.
-2. After owner approval, open [Actions → Deploy documentation](https://github.com/gitlode/docs/actions/workflows/deploy.yml).
-   Select **Run workflow**, branch **main**, and paste the full docs SHA into the required
-   **publish_sha** field. This run builds and verifies the approved revision, uploads the
-   documentation artifact from `dist/docs/` and deploys it at `/docs/`. If `main` has moved, review
-   the new revision before dispatching again.
-   Wait for any configured environment approval and the deploy job. For a permission failure,
-   check the environment branch rule, Pages source, and whether `actions/deploy-pages` is
-   allowed. A repository-wide writable token or a personal token is unnecessary.
-3. Record the publish run URL, docs SHA, edition pins and hosted verification result in the
-   release PR or release record. The deploy run's **Verified Pages candidate** summary lists
-   the SHA and edition pins. Mark a release known-good only after the hosted checks pass.
+1. `gitlode/gitlode.github.io` の [Deploy homepage](https://github.com/gitlode/gitlode.github.io/actions/workflows/deploy-homepage.yml) で **Run workflow** を開きます。
+2. ブランチ `main` を選び、`docs_sha` に承認済みの **`gitlode/docs` 側の SHA** を指定します。対象は `gitlode/docs` の `main` 履歴に含まれるコミットです。
+3. 公開後に [ホームページ](https://gitlode.github.io/) から各版の英語・日本語のトップを開きます。各版のヘッダーで `gitlode` を選ぶとホームページに戻れることも確認します。実行 URL、使用した SHA、確認結果を記録します。
 
-## Verify the hosted release
+## 本番で確認する
 
-Start at the deploy job's environment URL. Open the following directly over HTTPS and refresh:
+`deploy` ジョブの環境 URL から [ドキュメント](https://gitlode.github.io/docs/) を開き、HTTPS で直接アクセスした場合と再読み込みした場合を確認します。
 
-- `/docs/` and every configured edition's English and Japanese home. Open the homepage from the
-  `gitlode` header title. Check the version switch
-  preserves the language, the language switch preserves the document, and styling and scripts load.
-- A nested page such as `/docs/stable/en/design/plugins/`. Follow a heading link and reload
-  with its fragment. On a document page, compare its canonical link's commit with the run summary.
-- A Japanese fallback page and the Japanese Profiling Guide. Compare the language and notices
-  with the local preview of the approved revision. Search for `CLI` in each edition and locale,
-  then open a result and check its page and fragment. Check the browser network panel for failed
-  same-site asset requests.
-- A nonexistent path and excluded paths should return HTTP 404.
+- [ ] `/docs/` と全版の両言語のトップが開き、ヘッダーの `gitlode` からホームページに移動できる。版の切り替えでは言語、言語の切り替えでは文書が維持される。
+- [ ] `/docs/stable/en/design/plugins/` などの下層ページで見出しリンクが再読み込み後も機能し、原文リンクのコミットが実行結果と一致する。
+- [ ] 日本語訳のあるページや未翻訳のページで、本文の言語と通知が承認済みのローカルプレビューと一致する。原文変更の通知がある場合も確認する。
+- [ ] 各版・各言語で `CLI` を検索し、結果から該当ページの見出しへ移動できる。スタイルとスクリプトが読み込まれ、ブラウザのネットワークパネルにサイト内のファイル取得エラーがない。
+- [ ] 存在しないパスと公開対象外のパスが HTTP 404 を返す。
 
-## Recover a release
+公開の実行 URL、docs の SHA、各版の原文の固定先、確認結果をリリース PR またはリリース記録に残します。**本番の確認を通過した実行だけを復旧先にします。**
 
-- If the build or upload fails, inspect the `prepare` job of the deployment run. For an upload
-  failure, check the run log and repository or organization policy for `actions/upload-pages-artifact`
-  and `actions/upload-artifact`. Correct the failure and dispatch the approved revision again.
-- **Deployment or hosted checks failed:** Check the live site and the environment deployment
-  history. Record the affected run and symptoms. For an earlier known-good publish run,
-  choose **Re-run all jobs** on that run with owner authorization. GitHub reuses the original
-  ref and docs SHA. The workflow reacquires its pins, rebuilds and validates all editions,
-  and deploys an artifact named for the new attempt. Repeat all hosted checks. Coordinate
-  with other maintainers so a queued manual publication does not immediately supersede recovery.
-- **The old run cannot be rerun:** Use an ordinary recovery PR on main to restore the reviewed
-  known-good source configuration, translations, lockfile and relevant site implementation
-  from Git history. Confirm all pins can be acquired. Publish the resulting `main` SHA through
-  the [publication steps](#publish-an-approved-revision). If a pin cannot be fetched, stop and
-  select a reviewed, reproducible recovery revision with the owner.
-- **First launch, no known-good deployment:** Stop issuing publish runs. If the served site
-  needs immediate withdrawal, an owner with admin or maintainer access can select **Unpublish
-  site** in Settings → Pages. Correct the failure and obtain approval for the next publish
-  attempt. [GitHub's unpublish procedure](https://docs.github.com/en/pages/getting-started-with-github-pages/unpublishing-a-github-pages-site)
+## 公開に失敗したとき
+
+公開中のサイトと環境のデプロイ履歴を調べ、失敗した実行 URL と症状を記録します。復旧直後に別の公開が走らないよう、担当者間で待機中の実行を確認します。
+
+| 状況                                 | 対応                                                                                                                                                                                                                                               |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check-revision` で停止した          | ブランチと SHA を[再確認](#公開するコミットを確認する)します。                                                                                                                                                                                     |
+| ビルド・検証・アップロードに失敗した | `prepare` のログを確認します。アップロードなら `actions/upload-pages-artifact` と `actions/upload-artifact` の利用制限も調べ、原因を解消して承認済みの版を再実行します。                                                                           |
+| デプロイ権限のエラー                 | `github-pages` 環境のブランチ制限、Pages の公開元、`actions/deploy-pages` の利用制限を確認します。Pages と OIDC の書き込み権限はデプロイジョブが持ちます。個人トークンは不要です。                                                                 |
+| ドキュメントのデプロイ後に問題がある | オーナーの承認を得て、確認済みの過去の公開実行から **Re-run all jobs** を選びます。元の ref と SHA で原文を再取得し、全版を再ビルド・検証して公開します。                                                                                          |
+| 過去の公開実行を再実行できない       | 動作確認済みの設定、訳文、ロックファイル、必要な実装を Git 履歴から戻す復旧 PR を作ります。原文が取得できることを確認し、マージ後の `main` を通常の手順で公開します。取得できない場合は停止し、再現可能な復旧先をオーナーと選びます。              |
+| ホームページを戻したい               | [ホームページの公開](#ホームページを公開する)で確認済みの以前の `docs_sha` を指定し、現在の `/docs/` に対するリンクを確認します。                                                                                                                  |
+| 初回公開で復旧先がない               | 再実行を止めます。緊急に取り下げる場合はオーナーが **Settings → Pages → [Unpublish site](https://docs.github.com/en/pages/getting-started-with-github-pages/unpublishing-a-github-pages-site)** を実行します。原因を解消し、再公開の承認を得ます。 |
+
+復旧後も[本番での確認](#本番で確認する)を繰り返し、結果を記録します。
+
+## 初めて公開する場合
+
+初回の本番公開、所有者やホスティングの変更はオーナーが判断します。
+
+- **ドキュメント**はレビューと **Test and Build** を通過した PR を `main` に squash merge します。[Settings → Pages](https://github.com/gitlode/docs/settings/pages) で公開元が **GitHub Actions**、カスタムドメインが空であることを確認します。`github-pages` 環境のブランチ制限と承認設定も確認します。
+- **ホームページ**は組織のオーナーが公開リポジトリ `gitlode/gitlode.github.io` の `main` を用意します。Pages の公開元に **GitHub Actions** を選び、[ワークフローのテンプレート](../../.github/pages/deploy-homepage.yml)を `.github/workflows/deploy-homepage.yml` に配置します。
+- ホームページを初めて設置するときは、先に `/docs/` 側の各版のリンク先が開くことを確認します。ホームページを公開した後、ヘッダーから `/` に戻る変更をドキュメント側に公開し、往復できることを確認します。

@@ -1,123 +1,67 @@
-# Update an edition
+# 版の更新と設定
 
-To advance `next` or publish a new release, start with the [source update procedure](#review-a-source-update-pr).
-For a path or label change, edit `config/editions.json` and [build and verify](#build-and-verify).
+英語原文は版ごとに `config/<edition>/source.json` で固定します。
+表示名や URL だけを変える場合は、[版の設定](#版を設定する)に進みます。
 
-The edition IDs `stable` and `next` identify the release and development editions in configuration,
-translation paths, staging and verification reports. Every registered edition uses the same build
-and transfer rules. The header dropdown follows the registry order in both languages.
+## 原文を更新する
 
-| Field              | Effect                                                                                                                                                              |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `path`             | One unique lowercase URL segment under `/docs/`, for example `latest`. Use letters, digits and hyphens between words. Changing this field moves the entire edition. |
-| `label`            | Reader-facing text on the landing pages, navigation and attribution. A label-only edit preserves URLs. Use plain text such as `Latest Release`.                     |
-| `ref` and `commit` | The upstream ref to fetch and exact commit to publish. Resolve and review both when updating the source.                                                            |
+| 版       | PR を作成する人とタイミング                                                                      | 更新候補     |
+| -------- | ------------------------------------------------------------------------------------------------ | ------------ |
+| `next`   | 上流の変更を取り込んだ開発者が、読者に届ける準備ができたとき。関連する変更はまとめて扱えます。   | 開発ブランチ |
+| `stable` | gitlode のリリース担当者が、パッケージをリリースするとき。日本語訳の完成を待つ必要はありません。 | リリースタグ |
 
-For example, set the next label to `Develop` and retain path `next` to keep existing
-links. Set its path to `develop` to move those pages under `/docs/develop/`. Both
-editions are assembled into a fresh artifact. Changing paths creates no redirect from the old path.
+### 1. 更新候補を比較する
 
-## Review a source update PR
+[作業の準備](README.md#作業を始める)を済ませ、**設定を書き換える前に**次のいずれかを実行します。
 
-For each source update, a maintainer chooses the pin, prepares a topic branch and opens a
-pull request in `gitlode/docs`. The read-only [validation workflow](../../.github/workflows/ci.yml)
-checks the proposed revision, builds the site and verifies HTTP responses and search.
+- `next` の固定先と、設定済みの上流ブランチの先頭を比較する場合は `npm run source:review -- next` を実行します。
+- 別のブランチやタグと比較する場合は版 ID の後に完全な ref を指定します。例えば `npm run source:review -- stable refs/tags/gitlode@0.12.0` のタグを今回のリリースタグに置き換えます。
 
-- **Stable:** The gitlode release maintainer opens the PR when publishing the upstream
-  package. The docs update can proceed with English fallback while translations are pending.
-- **Next:** The developer who integrated upstream documentation changes opens the PR when
-  those changes are ready for readers. One PR can include several related changes.
+ref が不明な場合は `git ls-remote --heads --tags https://github.com/gitlode/gitlode.git` で調べます。注釈付きタグは `^{}` を付けずに指定します。
 
-### Compare the upstream revisions
+`source:review` は比較に必要な原文を GitHub から `.generated/source` に取得します。
+`Current` が現在の固定先、`Candidate` が指定した ref の取得時点のコミットです。設定や訳文は変わりません。
 
-Start with a clean checkout and the [development environment](../contributing/development.md#environment-and-commands)
-ready. Run the commands from the docs repository root **before editing the pin**.
+### 2. 掲載内容を決めて固定先を変える
 
-1. Record the target edition's `ref` and `commit` from `config/<edition>/source.json`.
-   The current commit is `OLD`. Run `npm run source:acquire` to make it available in
-   `.generated/source`. If the branch has advanced, acquisition still retains the configured pin.
-2. Choose the upstream branch or release tag. Find its full ref and commit with
-   `git ls-remote --heads --tags https://github.com/gitlode/gitlode.git`. For an annotated tag,
-   use the commit on the `^{}` line and keep the tag ref without that suffix. This commit is `NEW`.
-3. Replace `OLD` and `NEW` below with the two full Git commit SHAs. Fetch the exact candidate
-   and compare the two snapshots. The last two commands list the candidate's CLI documents
-   and package directories, including paths that did not change.
+1. [原文の差分と掲載候補を確認](publication.md#原文の差分と掲載候補を確認する)します。掲載中の文書に変更がなくても、固定先を変えると原文へのリンクと出典のコミットが変わります。更新を見送る場合はここで終了です。
+2. 更新する場合は `Candidate` の JSON を対象の `source.json` に反映します。確認した `ref` と40桁の `commit` を対で記録します。
+3. 掲載対象や順序を変える場合は [`navigation.json` を編集](publication.md#掲載対象と表示順を変える)します。
+   新しい `stable` は適切な時点の `next`、保守リリースでは同じ系列の前回の `stable` を出発点にできます。各文書がリリースタグに存在することを確認します。
+4. 別の版の訳文一式を使う場合だけ、掲載対象を確定してから[訳文を一括置換](translations.md#別の版から訳文を引き継ぐ)します。その後、変更の影響を受ける[訳文を確認](translations.md#訳文を追加または修正する)します。
 
-```sh
-git -C .generated/source fetch --no-tags --depth=1 https://github.com/gitlode/gitlode.git NEW
-git -C .generated/source diff --name-status --find-renames OLD NEW -- '*.md'
-git -C .generated/source ls-tree -r --name-only NEW -- packages/gitlode/README.md packages/gitlode/docs
-git -C .generated/source ls-tree --name-only NEW:packages
-```
+### 3. 固定した内容を検証する
 
-### Prepare the edition
+[共通の検証手順](README.md#変更を検証する)を実行します。出力の `Built complete site preview` が示す `dist/` と同じ階層にある `build.json` を開きます。
 
-1. [Review the document inventory](publication.md#review-the-document-inventory) against
-   `config/<edition>/navigation.json`. If the selection and document contents are unchanged,
-   decide whether to advance the pin. It still determines source attribution and upstream links.
-2. For a new stable release, use navigation and translations from a suitable `next` revision
-   as a starting point. For a maintenance release, consider the previous stable revision on
-   that release line. Check the chosen paths against the release pin.
-3. Update `ref` and `commit` together in `config/<edition>/source.json` using the reviewed
-   `NEW` commit. Apply the publication decisions in `navigation.json` and check affected
-   translations. If another edition in this checkout supplies the translation baseline,
-   follow [translation transfer](translations.md#transfer-between-editions) after finalizing
-   the destination navigation.
-4. Commit the candidate inputs, then [build and verify](#build-and-verify) from a clean tree.
+- `staging` が指すディレクトリの `manifest.json` で、`docsRevision` が検証対象のコミット、`docsDirty` が `false` であることを確認します。各版の `requestedRef`、`resolvedCommit`、文書パスとハッシュを意図した入力と照合します。
+- `build.json` の `editions[].pages` で、日本語ページに [`missing` や `source-changed`](translations.md#翻訳の状態を確認する) が増えていないか調べます。[掲載内容](publication.md#掲載結果を確認する)と版の切り替えをプレビューで確認します。
 
-In the PR, record the old and new refs and commits. Summarize which selected documents changed,
-which paths you added, moved or removed, and why you left any likely candidates out. For a
-release, identify the baseline. Report new English fallbacks or source-change notices for
-[translation review](translations.md#add-or-correct-a-translation). Include the tested docs
-revision and a link to its validation run.
+PR には新旧の ref とコミット、掲載文書の変更と採否の理由、リリースの基にした版と時点、未翻訳・原文変更の影響、検証した docs のコミットと CI へのリンクを記載します。
 
-## Build and verify
+## 版を設定する
 
-Run these commands in order. You can skip acquisition when the configured pins are already
-available locally. Stop at the first failure. A failed build can leave `.generated/preview.json`
-pointing to an earlier success. Rebuild before retrying the checks.
+[`config/editions.json`](../../config/editions.json) の `editions` にある版 ID は、設定・訳文のディレクトリ名やコマンドの引数に使います。
+両言語の版メニューは登録順です。
 
-```sh
-npm run check
-npm run source:acquire
-npm run site:build
-npm run site:verify
-npm run search:verify
-```
+| 変更する項目     | 影響                                                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------------------- |
+| `label`          | 版のトップ、メニュー、出典の表示名が変わります。URL は維持されます。                                          |
+| `path`           | `next` から `develop` に変えると版全体が `/docs/develop/` に移ります。旧 URL からのリダイレクトはありません。 |
+| `defaultEdition` | 引数なしの `npm run site:prepare` が使う版です。全版ビルドの対象は変わりません。                              |
 
-Open `build.json` beside the combined `dist/` directory printed by `site:build`. Follow
-its `staging` path to `manifest.json` for that build. For a source update PR, confirm that
-`docsRevision` matches the tested commit and `docsDirty` is `false`. Compare each edition's
-`requestedRef`, `resolvedCommit`, document paths and hashes with the intended inputs.
-In `build.json`, check each edition's Japanese pages for `missing` or `source-changed` status and
-[verify the publication changes](publication.md#verify-the-change) in both locales.
+新しい版は ID、`path`、`label` を登録し、`config/<id>/` に `source.json` と [`navigation.json`](publication.md) を作ります。
+`path` には英小文字と数字を使い、単語間にハイフンを入れられます。ほかの版と同じ値や予約語の `agents`、`handoff` は指定できません。
+`npm run source:acquire` で新しい版の原文を取得し、必要に応じて[訳文を引き継ぎます](translations.md#別の版から訳文を引き継ぐ)。
 
-Review the homepage links and version switch before release. For changes to edition paths
-or labels, follow the [homepage publication order](deployment.md#set-up-and-publish-the-homepage).
+[全版を検証](README.md#変更を検証する)し、ホームページから各言語へ移動できることを確認します。
+版のリンクや表示名が変わる場合は、[ドキュメントとホームページの公開順](deployment.md)に注意してください。
 
-## Register an edition
+## リリース後の変更範囲
 
-Add its ID, unique public path and display label to `config/editions.json`. Set
-`defaultEdition` to choose the default preview. Create `source.json` and
-[`navigation.json`](publication.md) under `config/<id>/`. Acquire the pins, then
-transfer translations into the new edition if available. Documents without translation files
-use English fallback. The combined build, language-specific edition links and search
-checks cover every registered edition.
+同じリリースを指している間の `stable` には、次のルールを適用します。
 
-## Stable release policy
-
-The following rules apply while stable points to one particular gitlode release.
-
-- The upstream release tag and commit fix the canonical English text. Every upstream correction,
-  including a typo, arrives through a new gitlode release. Keep the original commit pin.
-- Keep the release's approved document list, navigation structure and ordering. Correct a
-  configuration defect in an explicit stable change and record the reason. For example, restore
-  a guide accidentally omitted from the approved list. Schedule newly proposed additions,
-  removals and navigation improvements for a future release.
-- Publish stable near the package release even when translations are missing. Translators may
-  subsequently add a translation or improve its fidelity to the pinned original. Review each
-  translation against the stable source and store it under stable. Check whether the change
-  applies to next during [translation review](translations.md#apply-a-correction-across-editions).
-  A translated page title can change with its translation.
-- Rebuild the complete site on republication. Shared renderer, theme and search implementation
-  updates may change the generated site for a released edition.
+- **英語原文**はタグとコミットを固定します。誤字を含む修正は上流の新しいリリースで取り込みます。
+- **掲載対象・グループ・順序**は承認済みの状態を保ちます。掲載漏れなどの設定不備は理由を明記して `stable` で修正できます。新たな追加・削除や並べ替えは次のリリースに回します。
+- **日本語訳**は固定した原文に照らして追加・改善できます。訳文に伴うページタイトルの変更も含みます。[ほかの版への反映](translations.md#ほかの版にも修正を反映する)も検討します。
+- **再公開**では全版をビルドします。共通のレンダラー、テーマ、検索の更新はリリース済みの版にも反映されます。

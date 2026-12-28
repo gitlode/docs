@@ -1,11 +1,13 @@
 ﻿# Documentation guide
 
-Start with the [system overview and local preview](overview.md) for developers and maintainers.
-It traces a document from its upstream source to the published site and shows where to make changes.
+Maintainers can choose a task in the [operations guide in Japanese](operations/README.md).
+The [system overview and local preview](overview.md) traces a document from its upstream source
+to the published site and shows where to make changes.
 
 This directory documents the documentation system, not the gitlode product. It is not included
-in the product site's publication allowlist. Durable documentation, LLM-oriented working material,
-and code comments are written in English.
+in the product site's publication allowlist. Write the guides under `operations/` in Japanese
+for maintainers. Use English for other durable documentation, LLM-oriented working material
+and code comments.
 
 ## Durable documentation
 
@@ -14,11 +16,8 @@ The following homes contain maintained knowledge for development and operation:
 
 - [Architecture](design/architecture.md): component responsibilities, build execution, trust boundaries and failure behavior.
 - [Trace a Markdown link](design/links.md) from the pinned source through VitePress to the published page and section.
-- Use [edition operations](operations/editions.md) to change labels and public paths or [compare upstream revisions](operations/editions.md#compare-the-upstream-revisions) for a source update.
-- [Review the document inventory](operations/publication.md#review-the-document-inventory) and [edit the sidebar groups](operations/publication.md#edit-the-groups) to select and order documents.
-- [Translation operations](operations/translations.md): maintain Japanese translations and replace a destination edition's translations when preparing a release.
+- The [operations guide](operations/README.md) covers edition updates, document selection, translations, verification, deployment and recovery.
 - The [agent translation instructions](agents/translation.md) explain how to prepare Japanese translation PRs for human review.
-- [Deployment and recovery](operations/deployment.md): publish an approved revision, verify HTTPS and recover a release.
 - [Development](contributing/development.md): supported workflows, tooling, and maintenance procedures.
 
 Durable documents describe the current system and explicitly distinguish unimplemented proposals.
@@ -30,7 +29,7 @@ Update the corresponding operating or development guide when changing a maintain
 
 The following homes contain tracked working material with a limited purpose:
 
-- `handoff/`: [current continuation notes](handoff/*.md) for human/LLM and
+- `handoff/`: [continuation notes](handoff/) for human/LLM and
   session-to-session transfer. Link to canonical docs instead of restating their contracts.
 - `proposals/`: [development environment feedback](proposals/development-environment.md)
   and future suggestions from this project to gitlode itself.
