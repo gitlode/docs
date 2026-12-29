@@ -1,5 +1,5 @@
 ---
-sourceSha256: "6efc7c6295101ec87e87bd140f2681a56e17cabfcf0d44811978677b2b5102b2"
+sourceSha256: "8c00744e695c4c451028da606b98d9940f22221c1d20a780405c3fa8ea099e1a"
 ---
 
 # @gitlode/plugin-assay-metrics
@@ -116,14 +116,7 @@ net-change = max(additions, deletions)
 
 ## Compatibility
 
-このパッケージは次のように宣言しています。
-
-```json
-"peerDependencies": {
-	"gitlode": "^0.10.0"
-}
-```
-
+対応する gitlode のバージョン範囲は、[`package.json`](package.json) の `peerDependencies.gitlode` で宣言されています。
 実行中の gitlode のバージョンがこの範囲を満たさない場合、gitlode は警告を出して処理を続行します。
 
 ## License
