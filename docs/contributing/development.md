@@ -75,8 +75,9 @@ a single-edition preview. The GitHub icon opens the gitlode product repository.
 The language selector switches the current page. The header dropdown shows the current edition
 and lists the editions from `config/editions.json`. Its links preserve the current
 locale and open the target edition home with a full reload, without retaining the current document
-or fragment. The Japanese Profiling Guide matches the pinned next source. Its stable 0.12.0
-copy displays a source-change notice. Other untranslated pages use English fallback.
+or fragment. To check fallback and source-change notices, use the
+[translation status report](../operations/translation-status.md#版全体を調べる) to find examples
+in the current build. The available examples change with the source pins and translations.
 
 `npm run site:build -- stable` or `-- next` creates a single-edition diagnostic build without
 version controls. Run the default build again to restore the complete preview.
@@ -140,10 +141,12 @@ Prefer TypeScript where the framework provides useful type information, includin
 configuration, theme entry points, and Vue SFC scripts (`script setup lang="ts"`). Do not force
 migration when useful type support is absent. `npm run typecheck` checks the pipeline with `tsc`
 and the VitePress configuration/theme/templates with `vue-tsc`. The site uses Bundler module
-resolution to match Vite; the publishing scripts retain NodeNext. Generated site metadata has a
-shared TypeScript interface and reaches Vue through typed theme data. The JSON input is trusted
-pipeline output, not a runtime-validated external API. Vue is a direct pinned development dependency
-because the theme imports it; vue-tsc supplies SFC/template type checking.
+resolution to match Vite. The publishing scripts retain NodeNext. The adapter and the copied
+VitePress config share the [site metadata type](../../site/vitepress/site.ts). The pipeline
+also shares a [staging manifest type](../../src/publishing/pipeline.ts) with its readers.
+These types check the producers at compile time. The readers trust the generated JSON.
+Vue is a direct pinned development dependency because the theme imports it.
+The `vue-tsc` command checks SFCs and templates.
 
 Tooling alignment is bidirectional: both projects can benefit from each other's choices. Record
 cross-project suggestions in `../proposals/` and continue authorized work using the
@@ -210,6 +213,10 @@ dirty worktrees, provenance hashes, repeatability, excluded paths, missing files
 symlink blobs, output path containment, translation replacement and recovery, Markdown safety,
 route/link rewriting, and built HTML validation failures. Generated test fixtures remain ignored
 for diagnosis.
+
+Keep Node's default process isolation when running the Mermaid and numbered heading tests.
+The pinned VitePress version caches one Markdown renderer per process. Running both files in
+one process can silently reuse the first file's plugin configuration.
 
 [Documentation validation](../../.github/workflows/ci.yml) runs on pushes to any branch and on
 PRs targeting `main`. Its **Test and Build** job provides the status check to require in the

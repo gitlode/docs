@@ -19,6 +19,36 @@ export interface NavigationGroup {
   files: string[];
 }
 
+export interface StagedDocument {
+  sourcePath: string;
+  stagedPath: string;
+  blob: string;
+  /** SHA-256 of the original English blob bytes, before decoding or link rewriting. */
+  sha256: string;
+  sourceUrl: string;
+}
+
+export interface StagingManifest {
+  schemaVersion: 2;
+  repository: string;
+  docsRevision: string | null;
+  docsDirty: boolean | null;
+  configSha256: string;
+  editions: {
+    name: string;
+    path: string;
+    label: string;
+    requestedRef: string;
+    resolvedCommit: string;
+    groups: NavigationGroup[];
+    documents: StagedDocument[];
+  }[];
+}
+
+export function readManifest(staging: string): StagingManifest {
+  return JSON.parse(readFileSync(join(staging, "manifest.json"), "utf8"));
+}
+
 export function validateEdition(id: string) {
   if (
     typeof id !== "string" ||
@@ -207,7 +237,11 @@ function sourceRepository(root: string) {
   return repository;
 }
 
-// Fetch the chosen ref and the configured pin without checking out upstream files.
+/**
+ * Return the commit observed at the requested ref for source review. A moving
+ * ref can differ from the configured pin, which we also fetch for publication.
+ * Neither operation checks out upstream files or updates the pin.
+ */
 export function fetchSource(root: string, upstream: string, edition: string, source: Source) {
   validateSources({ repository: upstream, editions: { [edition]: source } });
   const repository = sourceRepository(root);
@@ -241,6 +275,22 @@ export function acquire(root: string, sources: Sources): void {
   }
 }
 
+export type SourceTree = Map<string, { mode: string; type: string }>;
+
+/** Include directories and unselected entries so links can target the entire pinned tree. */
+export function sourceTree(root: string, commit: string): SourceTree {
+  const tree: SourceTree = new Map();
+  for (const line of git(join(root, ".generated/source"), ["ls-tree", "-r", "-t", "-z", commit])
+    .toString()
+    .split("\0")) {
+    if (!line) continue;
+    const match = /^(\d+) (blob|tree|commit) [a-f0-9]+\t(.+)$/.exec(line);
+    if (!match) throw new Error("Unexpected Git tree entry.");
+    tree.set(match[3], { mode: match[1], type: match[2] });
+  }
+  return tree;
+}
+
 export function readDocument(repository: string, commit: string, file: string) {
   validatePath(file);
   const entry = git(repository, ["ls-tree", commit, "--", file]).toString().trim();
@@ -251,6 +301,11 @@ export function readDocument(repository: string, commit: string, file: string) {
   return { content, blob: match[2], sha256: createHash("sha256").update(content).digest("hex") };
 }
 
+/**
+ * Freeze the English bytes and ordered navigation for every edition in one run.
+ * Translations are read later during preparation. The manifest is written last
+ * so an interrupted copy cannot be mistaken for a completed staging run.
+ */
 export function stage(root: string, sources: Sources = loadSources(root)): string {
   validateSources(sources);
 
@@ -283,7 +338,7 @@ export function stage(root: string, sources: Sources = loadSources(root)): strin
   } catch {
     /* An exported source archive has no Git revision. */
   }
-  const manifest = {
+  const manifest: StagingManifest = {
     schemaVersion: 2,
     repository: sources.repository,
     docsRevision,
@@ -317,7 +372,6 @@ export function stage(root: string, sources: Sources = loadSources(root)): strin
       }),
     })),
   };
-  // A run is complete only when its manifest exists.
   writeFileSync(join(output, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", {
     flag: "wx",
   });

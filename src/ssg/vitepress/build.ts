@@ -12,17 +12,27 @@ import { basename, dirname, join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
 
 import { brandDirectory, brandIconLinks } from "../../../site/vitepress/brand.ts";
+import type { PreviewSite } from "../../../site/vitepress/site.ts";
 import { prepareContent } from "../../publishing/content.ts";
+import type { PreparedPage } from "../../publishing/content.ts";
 import { parseSafeMarkdown } from "../../publishing/markdown.ts";
 import { loadSources, safeDirectory, stage } from "../../publishing/pipeline.ts";
 import type { Sources } from "../../publishing/pipeline.ts";
 import { startPreview, withPreviews } from "../../publishing/preview-server.ts";
 import { validateOutput } from "../../publishing/validate-output.ts";
+import type { OutputEdition } from "../../publishing/validate-output.ts";
 import { validateLocalization } from "./validate-localization.ts";
 import { validateRendering } from "./validate-rendering.ts";
 import { validateCoverNavigation, validateVersionNavigation } from "./validate-version.ts";
 
 const root = resolve(import.meta.dirname, "../../..");
+const locales = ["en", "ja"] as const;
+
+interface EditionOptions {
+  staging?: string;
+  combined?: boolean;
+}
+
 function json<T>(path: string): T {
   return JSON.parse(readFileSync(path, "utf8")) as T;
 }
@@ -90,35 +100,11 @@ export function buildCover() {
   return renderCover(output, sources);
 }
 
-export function prepareSite(
-  edition?: string,
-  options: { staging?: string; combined?: boolean } = {},
+function writeEditionPages(
+  siteRoot: string,
+  content: ReturnType<typeof prepareContent>,
+  label: string,
 ) {
-  // VitePress adds the deployment base to site-root Markdown links.
-  if (edition === undefined) {
-    const sources = loadSources(root);
-    edition = sources.defaultEdition ?? Object.keys(sources.editions)[0];
-  }
-  const content = prepareContent(root, edition, "/", options);
-  const output = mkdtempSync(join(safeDirectory(root, ".generated/previews"), "run-"));
-  const siteRoot = safeDirectory(output, "site");
-  const { path, label } = content.versions[edition];
-  const base = `/docs/${path}/`;
-  write(
-    siteRoot,
-    "site.json",
-    JSON.stringify(
-      {
-        edition,
-        base,
-        versions: content.versions,
-        navigation: content.navigation,
-        combined: options.combined ?? false,
-      },
-      null,
-      2,
-    ),
-  );
   for (const page of content.pages) {
     write(siteRoot, page.snapshot, page.source);
     const attribution = `\n\n---\n\n[Canonical English source](${page.sourceUrl}) · ${label} · commit \`${content.commit}\`\n`;
@@ -132,7 +118,7 @@ export function prepareSite(
       `---\ntranslationFallback: ${page.status === "missing"}\n---\n\n${notice}${page.markdown}${attribution}`,
     );
   }
-  for (const locale of ["en", "ja"] as const) {
+  for (const locale of locales) {
     const title =
       locale === "en" ? `gitlode ${label} documentation` : `gitlode ${label} ドキュメント`;
     const landing =
@@ -144,6 +130,28 @@ export function prepareSite(
     write(siteRoot, `content/${locale}/index.md`, `# ${title}\n\n${landing}`);
   }
   write(siteRoot, "content/index.md", "# gitlode\n\n[English](/en/) · [日本語](/ja/)\n");
+}
+
+export function prepareSite(edition?: string, options: EditionOptions = {}) {
+  if (edition === undefined) {
+    const sources = loadSources(root);
+    edition = sources.defaultEdition ?? Object.keys(sources.editions)[0];
+  }
+  // VitePress adds the deployment base to site-root Markdown links.
+  const content = prepareContent(root, edition, "/", options);
+  const output = mkdtempSync(join(safeDirectory(root, ".generated/previews"), "run-"));
+  const siteRoot = safeDirectory(output, "site");
+  const { path, label } = content.versions[edition];
+  const base = `/docs/${path}/`;
+  const site: PreviewSite = {
+    edition,
+    base,
+    versions: content.versions,
+    navigation: content.navigation,
+    combined: options.combined ?? false,
+  };
+  write(siteRoot, "site.json", JSON.stringify(site, null, 2));
+  writeEditionPages(siteRoot, content, label);
   safeDirectory(siteRoot, ".vitepress/theme");
   for (const file of [
     "site.ts",
@@ -166,42 +174,50 @@ export function prepareSite(
     root: siteRoot,
     base,
     pages: content.pages.map(
-      ({ source: _source, markdown: _markdown, body: _body, title: _title, ...page }) => page,
+      ({ source: _source, markdown: _markdown, title: _title, ...page }) => page,
     ),
   };
   write(output, "inputs.json", JSON.stringify(report, null, 2));
   return { output, report, navigation: content.navigation };
 }
 
-function buildEdition(edition: string, options: { staging?: string; combined?: boolean } = {}) {
+function routeWithinLocale({ locale, route }: Pick<PreparedPage, "locale" | "route">) {
+  return route.slice(`${locale}/`.length);
+}
+
+function editionRoutes(pages: { route: string }[]) {
+  return [...locales.map((locale) => `${locale}/`), ...pages.map((page) => page.route)];
+}
+
+/**
+ * Combined builds link across editions and to the homepage. Check references
+ * once those destinations share a root, while checking each theme in isolation.
+ */
+function buildEdition(edition: string, options: EditionOptions = {}) {
   const { output, report, navigation } = prepareSite(edition, options);
   const started = performance.now();
   runVitePress(report.root);
   const milliseconds = Math.round(performance.now() - started);
   const validation = options.combined
     ? undefined
-    : validateOutput(
-        join(report.root, "dist"),
-        report.base,
-        ["en/", "ja/", ...report.pages.map((p) => p.route)],
-        { editions: [report] },
-      );
-  const localization = report.pages.map((page) =>
-    validateLocalization(
-      readFileSync(join(report.root, "dist", page.route, "index.html"), "utf8"),
-      page.locale,
-      page.route.slice(3),
-      report.base,
-      page.status,
-    ),
-  );
-  const rendering = report.pages.map((page) =>
-    validateRendering(
-      readFileSync(join(report.root, "dist", page.route, "index.html"), "utf8"),
-      readFileSync(join(report.root, page.snapshot), "utf8"),
-      navigation.flatMap((g) => g.pages.map((p) => report.base + page.locale + "/" + p.route)),
-    ),
-  );
+    : validateOutput(join(report.root, "dist"), report.base, editionRoutes(report.pages), {
+        editions: [report],
+      });
+  const localization = [];
+  const rendering = [];
+  for (const page of report.pages) {
+    const html = readFileSync(join(report.root, "dist", page.route, "index.html"), "utf8");
+    localization.push(
+      validateLocalization(html, page.locale, routeWithinLocale(page), report.base, page.status),
+    );
+    rendering.push(
+      validateRendering(
+        html,
+        readFileSync(join(report.root, page.snapshot), "utf8"),
+        navigation.flatMap((g) => g.pages.map((p) => report.base + page.locale + "/" + p.route)),
+      ),
+    );
+  }
   const build = { ...report, milliseconds, validation, localization, rendering };
   write(output, "build.json", JSON.stringify(build, null, 2));
   return { output, report: build };
@@ -243,43 +259,22 @@ function renderDocsPage(title: string, links: string) {
 </html>`;
 }
 
-export function buildSite(edition = "all") {
-  if (edition !== "all") {
-    const result = buildEdition(edition);
-    selectPreview(result.output);
-    return {
-      editions: [result.report],
-      warnings: result.report.validation?.translationLinkWarnings ?? [],
-      message: `Built documentation: ${result.output}`,
-    };
-  }
-  const sources = loadSources(root);
-  const staging = stage(root, sources);
-  const output = mkdtempSync(join(safeDirectory(root, ".generated/previews"), "combined-"));
-  const dist = safeDirectory(output, "dist");
-  const cover = renderCover(safeDirectory(output, "cover"), sources);
-  cpSync(cover, dist, { recursive: true, errorOnExist: true, force: false });
-  const docs = safeDirectory(dist, "docs");
-  const editions = Object.keys(sources.editions).map((name) =>
-    buildEdition(name, { staging, combined: true }),
-  );
+type EditionReport = ReturnType<typeof buildEdition>["report"];
+
+function assembleDocs(docs: string, reports: EditionReport[]) {
   const expected = ["docs/"];
   const versionNavigation: ReturnType<typeof validateVersionNavigation>[] = [];
-  for (const { report } of editions) {
+  for (const report of reports) {
     cpSync(join(report.root, "dist"), join(docs, report.path), {
       recursive: true,
       errorOnExist: true,
       force: false,
     });
-    expected.push(
-      ...["en/", "ja/", ...report.pages.map((p) => p.route)].map(
-        (route) => `docs/${report.path}/${route}`,
-      ),
-    );
-    for (const locale of ["en", "ja"] as const) {
+    expected.push(...editionRoutes(report.pages).map((route) => `docs/${report.path}/${route}`));
+    for (const locale of locales) {
       const routes = [
         "",
-        ...report.pages.filter((p) => p.locale === locale).map((p) => p.route.slice(3)),
+        ...report.pages.filter((p) => p.locale === locale).map(routeWithinLocale),
       ];
       for (const route of routes)
         versionNavigation.push(
@@ -299,9 +294,9 @@ export function buildSite(edition = "all") {
     "index.html",
     renderDocsPage(
       "gitlode documentation",
-      editions
-        .flatMap(({ report }) =>
-          ["en", "ja"].map(
+      reports
+        .flatMap((report) =>
+          locales.map(
             (locale) =>
               `<p><a href="/docs/${report.path}/${locale}/">${report.label} / ${locale}</a></p>`,
           ),
@@ -311,7 +306,32 @@ export function buildSite(edition = "all") {
   );
   write(docs, "404.html", renderDocsPage("Not found", '<a href="/docs/">Documentation</a>'));
   write(docs, ".nojekyll", "");
-  const reports = editions.map(({ output, report }) => ({ output, ...report }));
+  return { expected, versionNavigation };
+}
+
+/** Select the preview only after the requested build passes its static checks. */
+export function buildSite(edition = "all") {
+  if (edition !== "all") {
+    const result = buildEdition(edition);
+    selectPreview(result.output);
+    return {
+      editions: [result.report],
+      warnings: result.report.validation?.translationLinkWarnings ?? [],
+      message: `Built documentation: ${result.output}`,
+    };
+  }
+  const sources = loadSources(root);
+  const staging = stage(root, sources);
+  const output = mkdtempSync(join(safeDirectory(root, ".generated/previews"), "combined-"));
+  const dist = safeDirectory(output, "dist");
+  const cover = renderCover(safeDirectory(output, "cover"), sources);
+  cpSync(cover, dist, { recursive: true, errorOnExist: true, force: false });
+  const docs = safeDirectory(dist, "docs");
+  const reports = Object.keys(sources.editions).map((name) => {
+    const result = buildEdition(name, { staging, combined: true });
+    return { output: result.output, ...result.report };
+  });
+  const { expected, versionNavigation } = assembleDocs(docs, reports);
   const validation = validateOutput(dist, "/", expected, { editions: reports });
   write(
     output,
@@ -346,8 +366,8 @@ function previewConfiguration(port = 4173) {
     root: string;
     base: string;
     entry?: string;
-    pages?: { route: string }[];
-    editions?: { base: string; pages: { route: string }[] }[];
+    pages?: OutputEdition["pages"];
+    editions?: OutputEdition[];
   }>(join(output, "build.json"));
   if (!report.root || !report.base)
     throw new Error("Rebuild with npm run site:build before previewing.");

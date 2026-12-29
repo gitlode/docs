@@ -1,8 +1,11 @@
 import { parse } from "parse5";
-import type { DefaultTreeAdapterMap } from "parse5";
 
-type Locale = "en" | "ja";
-type Status = "canonical" | "missing" | "current" | "source-changed";
+import type { PreparedPage } from "../../publishing/content.ts";
+import { attr, hasClass, pageText } from "./html.ts";
+import type { HtmlNode } from "./html.ts";
+
+type Locale = PreparedPage["locale"];
+type Status = PreparedPage["status"];
 
 export interface LocalizationStatistics {
   locale: Locale;
@@ -29,25 +32,14 @@ export function validateLocalization(
   let hasEnglishBody = false;
   let bodyText = "";
 
-  function text(node: DefaultTreeAdapterMap["node"]): string {
-    if ("value" in node) return node.value;
-    if ("tagName" in node && ["script", "style", "template"].includes(node.tagName)) return "";
-    return "childNodes" in node ? node.childNodes.map(text).join("") : "";
-  }
-
-  function inspect(
-    node: DefaultTreeAdapterMap["node"],
-    inControl = false,
-    inEnglishBody = false,
-  ): void {
+  function inspect(node: HtmlNode, inControl = false, inEnglishBody = false): void {
     if ("tagName" in node) {
-      const attr = (name: string) => node.attrs.find((item) => item.name === name)?.value;
-      if (node.tagName === "html") documentLanguage = attr("lang") ?? "";
-      if (node.tagName === "body") bodyText = text(node);
-      inControl ||= (attr("class") ?? "").split(/\s+/).includes("VPNavBarTranslations");
-      if (inControl && node.tagName === "a" && attr("href") === languageSwitchTarget)
+      if (node.tagName === "html") documentLanguage = attr(node, "lang") ?? "";
+      if (node.tagName === "body") bodyText = pageText(node);
+      inControl ||= hasClass(node, "VPNavBarTranslations");
+      if (inControl && node.tagName === "a" && attr(node, "href") === languageSwitchTarget)
         hasSwitch = true;
-      inEnglishBody ||= node.tagName === "div" && attr("lang") === "en";
+      inEnglishBody ||= node.tagName === "div" && attr(node, "lang") === "en";
       if (inEnglishBody && /^h[1-6]$/.test(node.tagName)) hasEnglishBody = true;
     }
     if ("childNodes" in node)

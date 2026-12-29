@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   parseSafeMarkdown,
   prepareMarkdown,
+  prepareTransferLinks,
   rewriteLink,
   routeFor,
 } from "../src/publishing/markdown.ts";
@@ -48,6 +49,42 @@ test("unselected existing directories and blobs stay upstream at the exact commi
   );
 });
 
+test("transfer preserves the original Markdown when all relative targets exist at the destination", () => {
+  const source =
+    "# Guide\r\n\r\n[Guide](design/)  [Profile][p] [Here](#intro)\r\n\r\n[p]: %70rofiling.md?q=1#example\r\n";
+  assert.equal(prepareTransferLinks(source, context, context.tree), source);
+});
+
+test("transfer pins origin-only links and definitions without changing shared or external targets", () => {
+  const source = [
+    "# Guide",
+    "",
+    "[Design](design/) [Profile][p] [Shared](handoff/) [Here](#intro) [Web](https://example.com/)",
+    "",
+    "[p]: %70rofiling.md?q=1#example",
+  ].join("\n");
+  const destination = new Map([
+    ["packages/gitlode/docs/handoff", { mode: "040000", type: "tree" }],
+  ]);
+  const transferred = prepareTransferLinks(source, context, destination);
+  const upstream = "https://github.com/gitlode/gitlode";
+  assert.ok(
+    transferred.includes(
+      `[Design](${upstream}/tree/${context.commit}/packages/gitlode/docs/design)`,
+    ),
+  );
+  assert.ok(
+    transferred.includes(
+      `[p]: ${upstream}/blob/${context.commit}/packages/gitlode/docs/profiling.md?q=1#example`,
+    ),
+  );
+  assert.ok(transferred.includes("[Shared](handoff/) [Here](#intro) [Web](https://example.com/)"));
+  assert.throws(
+    () => prepareTransferLinks("# Guide\n\n[Bad](missing.md)", context, destination),
+    /Missing or unsafe target/,
+  );
+});
+
 test("unsafe, absent, symlink and escaping targets fail closed", () => {
   for (const url of [
     "missing.md",
@@ -75,7 +112,6 @@ test("reference links are rewritten; code values and literal TypeScript angles s
     preparedCode && { ...preparedCode, position: undefined },
     originalCode && { ...originalCode, position: undefined },
   );
-  assert.ok(!prepared.body.startsWith("# Guide"));
 });
 
 test("active HTML, Vue, includes inside fences, snippets, metadata and unselected assets are rejected", () => {

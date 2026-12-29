@@ -11,12 +11,13 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { prepareMarkdown, prepareTransferLinks, sourceTree } from "./markdown.ts";
+import { prepareMarkdown, prepareTransferLinks } from "./markdown.ts";
 import {
   loadNavigation,
   loadSources,
   readDocument,
   safeDirectory,
+  sourceTree,
   validateEdition,
 } from "./pipeline.ts";
 import { loadTranslation, serializeTranslation } from "./translations.ts";
@@ -43,6 +44,11 @@ function replaceDirectory(target: string, replacement: string, previous: string)
   }
 }
 
+/**
+ * Replace the entire destination, even when no translations match its navigation.
+ * Compare checked hashes with the destination's English files without updating
+ * those hashes. If installation and rollback both fail, retain the backup.
+ */
 export function transferTranslations(
   root: string,
   from: string,
@@ -78,9 +84,10 @@ export function transferTranslations(
         if (translation.status === "missing") continue;
         const content = prepareTransferLinks(
           translation.content,
-          { sourcePath, commit: origin.commit, tree: originTree, routes, base: "/" },
+          { sourcePath, commit: origin.commit, tree: originTree },
           destinationTree,
         );
+        // Validate against the destination tree. Only a site build assigns published routes.
         prepareMarkdown(content, {
           sourcePath,
           commit: destination.commit,

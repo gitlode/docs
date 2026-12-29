@@ -1,6 +1,8 @@
 import { appendFileSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 
+import { readManifest } from "../publishing/pipeline.ts";
+
 const { GITHUB_OUTPUT, GITHUB_STEP_SUMMARY, GITHUB_SHA, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT } =
   process.env;
 if (!GITHUB_OUTPUT || !GITHUB_STEP_SUMMARY || !GITHUB_SHA || !GITHUB_RUN_ID || !GITHUB_RUN_ATTEMPT)
@@ -11,7 +13,7 @@ const { output } = read(".generated/preview.json");
 if (dirname(output) !== resolve(".generated/previews") || !basename(output).startsWith("combined-"))
   throw new Error("Expected a complete combined preview.");
 const build = read(join(output, "build.json"));
-const manifest = read(join(build.staging, "manifest.json"));
+const manifest = readManifest(build.staging);
 if (
   build.edition !== "all" ||
   build.root !== output ||

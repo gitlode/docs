@@ -4,15 +4,18 @@ import { extname, join, posix, resolve } from "node:path";
 import { parse } from "parse5";
 import type { DefaultTreeAdapterMap } from "parse5";
 
-import type { prepareContent } from "./content.ts";
+import type { PreparedPage } from "./content.ts";
 
-type Page = ReturnType<typeof prepareContent>["pages"][number];
-type LinkEndpoint = Pick<Page, "sourcePath" | "status" | "sourceUrl" | "translationPath">;
+type LinkEndpoint = Pick<PreparedPage, "sourcePath" | "status" | "sourceUrl" | "translationPath">;
+interface JapanesePage {
+  edition: string;
+  page: LinkEndpoint;
+}
 
 export interface OutputEdition {
   edition: string;
   base: string;
-  pages: readonly (LinkEndpoint & Pick<Page, "locale" | "route">)[];
+  pages: readonly (LinkEndpoint & Pick<PreparedPage, "locale" | "route">)[];
 }
 
 export interface TranslationLinkWarning {
@@ -53,7 +56,8 @@ function inspectHtml(content: string): HtmlInfo {
       for (const { name, value } of node.attrs) {
         if (name === "id" || (node.tagName === "a" && name === "name")) info.ids.add(value);
         if (name === "href" || name === "src") {
-          // Authored Markdown links have no class. Generated controls and permalinks stay strict.
+          // The current theme emits classless anchors for authored Markdown links.
+          // Keep generated controls and heading permalinks under strict validation.
           const bodyLink =
             inMain &&
             node.tagName === "a" &&
@@ -69,23 +73,7 @@ function inspectHtml(content: string): HtmlInfo {
   return info;
 }
 
-/** Validate static output at its mounted base. A standalone artifact can name exact links to sibling sites. */
-export function validateOutput(
-  siteRoot: string,
-  base: string,
-  expectedRoutes: string[],
-  {
-    requireRoot = true,
-    linkedSitePaths,
-    editions = [],
-  }: {
-    requireRoot?: boolean;
-    linkedSitePaths?: ReadonlySet<string>;
-    editions?: readonly OutputEdition[];
-  } = {},
-): OutputStatistics {
-  if (!/^\/(?:[A-Za-z0-9_-]+\/)*$/.test(base)) throw new Error(`Invalid site base: ${base}`);
-  const root = resolve(siteRoot);
+function scanOutput(root: string) {
   const files = new Set<string>();
   const html = new Map<string, HtmlInfo>();
   let bytes = 0;
@@ -111,8 +99,11 @@ export function validateOutput(
     }
   }
   scan(root);
+  return { files, html, bytes };
+}
 
-  const routes = new Set([...(requireRoot ? [""] : []), ...expectedRoutes]);
+function validatePages(html: Map<string, HtmlInfo>, expectedRoutes: string[]) {
+  const routes = new Set(["", ...expectedRoutes]);
   for (const route of routes) {
     if (route !== "" && !/^(?:[A-Za-z0-9_-]+\/)+$/.test(route))
       throw new Error(`Invalid expected route: ${route}`);
@@ -122,8 +113,12 @@ export function validateOutput(
     if (info.h1Count !== 1)
       throw new Error(`Expected exactly one H1 in ${file}, found ${info.h1Count}`);
   }
+  return routes.size;
+}
 
-  const japanese = new Map<string, { edition: string; page: LinkEndpoint }>();
+/** Mounted paths identify the same document in both single-edition and combined builds. */
+function indexJapanesePages(editions: readonly OutputEdition[]) {
+  const japanese = new Map<string, JapanesePage>();
   for (const edition of editions) {
     for (const { locale, route, sourcePath, status, sourceUrl, translationPath } of edition.pages) {
       if (locale === "ja")
@@ -133,6 +128,44 @@ export function validateOutput(
         });
     }
   }
+  return japanese;
+}
+
+/**
+ * Only missing fragments on translated body links can be warnings. A Japanese
+ * route with a missing translation has an English body and stays strict as a
+ * referring page, even when the target translation has a changed source.
+ */
+function translationLinkWarning(
+  reference: Reference,
+  from: JapanesePage | undefined,
+  to: JapanesePage | undefined,
+  fragment: string,
+): TranslationLinkWarning | undefined {
+  if (!reference.bodyLink || !from || !to || from.edition !== to.edition) return;
+  if (from.page.status !== "current" && from.page.status !== "source-changed") return;
+  if (from.page.status !== "source-changed" && to.page.status !== "source-changed") return;
+  return { edition: from.edition, from: from.page, to: to.page, fragment };
+}
+
+/** Validate static output at its mounted base. A standalone artifact can name exact links to sibling sites. */
+export function validateOutput(
+  siteRoot: string,
+  base: string,
+  expectedRoutes: string[],
+  {
+    linkedSitePaths,
+    editions = [],
+  }: {
+    linkedSitePaths?: ReadonlySet<string>;
+    editions?: readonly OutputEdition[];
+  } = {},
+): OutputStatistics {
+  if (!/^\/(?:[A-Za-z0-9_-]+\/)*$/.test(base)) throw new Error(`Invalid site base: ${base}`);
+  const root = resolve(siteRoot);
+  const { files, html, bytes } = scanOutput(root);
+  const expectedPages = validatePages(html, expectedRoutes);
+  const japanese = indexJapanesePages(editions);
   const translationLinkWarnings: TranslationLinkWarning[] = [];
   let localLinks = 0;
   for (const [file, info] of html) {
@@ -184,25 +217,15 @@ export function validateOutput(
           targetInfo = inspectHtml(readFileSync(join(root, destination), "utf8"));
         }
         if (targetInfo && !targetInfo.ids.has(fragment)) {
-          const from = japanese.get(base + file);
-          const to = japanese.get(base + destination);
-          if (
-            reference.bodyLink &&
-            from &&
-            to &&
-            from.edition === to.edition &&
-            (from.page.status === "source-changed" ||
-              (from.page.status === "current" && to.page.status === "source-changed"))
-          ) {
-            translationLinkWarnings.push({
-              edition: from.edition,
-              from: from.page,
-              to: to.page,
-              fragment,
-            });
-            continue;
-          }
-          throw new Error(`Missing fragment #${fragment} in ${destination}, linked from ${file}`);
+          const warning = translationLinkWarning(
+            reference,
+            japanese.get(base + file),
+            japanese.get(base + destination),
+            fragment,
+          );
+          if (!warning)
+            throw new Error(`Missing fragment #${fragment} in ${destination}, linked from ${file}`);
+          translationLinkWarnings.push(warning);
         }
       }
     }
@@ -211,7 +234,7 @@ export function validateOutput(
     bytes,
     htmlFiles: html.size,
     localLinks,
-    expectedPages: routes.size,
+    expectedPages,
     translationLinkWarnings,
   };
 }
