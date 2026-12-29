@@ -143,6 +143,12 @@ Language switching targets the same document in the other locale. The
 source headings in new and revised translations for matching section anchors. Earlier
 translations can have localized heading IDs.
 
+Translations can lag behind their English sources independently. A translated body can link to
+a section that the target translation lacks, or retain a reference to a removed section.
+The build preserves the link and [warns about the missing fragment](links.md#translation-link-warnings)
+when either Japanese page in the same edition has a changed source. The warning describes a
+reader-visible problem and leaves the translation status of each document unchanged.
+
 The VitePress default theme's `nav` menu lists the configured editions for the current locale. Edition links use `target="_self"` for a full navigation to the selected edition's home because each edition has its own built client. VitePress adds the current edition base to sibling links, and the browser resolves their parent path segment on the same host. Each edition also has separate locale search indexes. An English fallback body is searchable in the Japanese index at its Japanese URL.
 
 ## Trust boundaries

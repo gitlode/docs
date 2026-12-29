@@ -51,6 +51,15 @@ manifest. Each edition retains its own report. `inputs.json` records source and 
 provenance. `build.json` adds output checks and measurements. A failed build does
 not replace the `.generated/preview.json` pointer to the last successful build.
 
+Both combined and single-edition builds print a **Japanese translation summary**.
+The CLI uses the existing npm build step in CI and deployment to append the same counts
+and [translation link warnings](../design/links.md#translation-link-warnings) to
+`GITHUB_STEP_SUMMARY`. Counts cover Japanese pages only. Each unresolved link that qualifies
+for a warning adds one entry to `validation.translationLinkWarnings` in the selected build's
+`build.json`. In a combined build, this validation runs once on the assembled site.
+Each entry records the edition, decoded fragment and both documents' source paths, pinned
+URLs, translation paths when available and translation statuses. Warnings allow preview selection.
+
 ```sh
 npm run preview
 ```
