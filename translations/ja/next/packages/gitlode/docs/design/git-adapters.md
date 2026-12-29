@@ -1,5 +1,5 @@
 ---
-sourceSha256: "37075e14e87867c1b4f2374df9663401f0e0b6a670ae60b9cf91541bea17c688"
+sourceSha256: "4f3dc3fee5401b1eab2790b9a0b1644d94d459a17cf6254c123be5371627c0b4"
 ---
 
 # Git Adapter Implementations
@@ -64,7 +64,7 @@ Git アダプターは設定ファイルでのみ選択できます。
 git --version
 ```
 
-検出されたバージョンは、プロファイリング出力に `git.cli.version` として記録されます。Git が見つからない場合や実行できない場合は、走査中に回避可能なランタイムエラーとして扱うのではなく、アダプターの生成時にユーザーエラーとして扱います。
+検証に成功すると、プロファイルに `gitlode.git.cli.version` を表示できます。`gitlode.git.cli.version.check` span は数値のバージョンを抽出するか、`unknown` を報告します。現在、`gitlode.run` span は `git --version` の出力の前後の空白を取り除いたものを受け取ります。Git が見つからない場合や実行できない場合は、アダプターの構築時にユーザーエラーとして扱います。
 
 ### CLI-backed operations
 
@@ -95,29 +95,14 @@ git --version
 
 ## Profiling and troubleshooting
 
-実行単位の `gitlode.run` span は、実行ごとに `git.adapter` を記録します。`git-cli` が選択されている場合は、同じ span に `git.cli.version` も記録します。
+まず `gitlode.run` の `gitlode.git.adapter` を確認します。どちらのアダプターも論理的に同じ `gitlode.git.commit.walk` span を使います。その所要時間にはイテレーターの呼び出し間の待ち時間が含まれます。[走査ガイド](../profiling.md#traversal-work)を使って、その時間に行った処理を比較してください。
 
-アダプター固有の子 span は、意図的にカーディナリティを低く抑えています。現在の `git-cli` の span には次が含まれます。
+- **Isomorphic Git** は走査中に `gitlode.dag.traversal` を使います。グラフ処理とコミットの読み取り、キャッシュの再利用を[目的](commit-traversal-internals.md#instrumentation-and-tests)ごとに比較します。
+- **Git CLI** は走査の下で `gitlode.git.cli.rev_list` と `gitlode.git.cli.commit_batch` を実行します。正常に最後まで読み取った場合、ストリーム、パイプ、両プロセスの終了後に両 span が同時に終了します。どちらの所要時間からも単一プロセスの実行時間だけを取り出すことはできません。現在、記録箇所が 2 点、[metric カタログ](telemetry-catalog/metrics.yaml)と異なります。アダプターは `gitlode.git.object.read` にコミットの読み取りを含めず、解析前に `gitlode.git.commit.yielded` を増やします。読み取り回数がなくても Git が供給したコミット数は判断できません。解析に失敗すると、呼び出し元が受け取っていないコミットが計上されたままになることがあります。
 
-- `git.cli.version`
-- `git.cli.resolve_ref`
-- `git.cli.repository_object_format`
-- `git.cli.classify_ref`
-- `git.cli.get_remote_url`
-- `git.cli.rev_list`
-- `git.cli.cat_file_batch`
-- `git.cli.diff_tree`
-- `git.cli.file_blob_batch`
-- `git.cli.merge_base`
+ファイル単位の処理では、`gitlode.git.cli.diff_tree` がコマンド 1 回を、`gitlode.git.cli.file_blob_batch` が多数のコミットにまたがり得る再利用可能なセッションを対象にします。[ファイル展開の例](../profiling.md#file-expansion)を読んで、展開、blob アクセス、行差分の所要時間のヒストグラムを比較してください。バッチセッションの存続時間から blob の読み取りコストだけを取り出すことはできません。
 
-ファイル単位の span は担当ごとに分かれています。Git アダプターは blob の事実のストリームに対する `git.file_blob_changes` と、個々の読み取りに対する `git.blob_read` を担当します。抽出処理は 1 コミット分の展開に対する `gitlode.file_change_expansion` を担当し、デフォルトの行差分実装は具体的な計算に対する `line_diff.compute` を担当します。長時間維持されるバッチの span が計測するのはプロセスやセッションの存続時間であり、Git だけが使用した CPU 時間ではありません。個々のオブジェクト読み取りの処理を確認するには `git.blob_read` を使います。
-
-アダプターを比較するときは、次の項目を確認します。
-
-- `gitlode.run` の `git.adapter` と `git.cli.version`
-- isomorphic-git アダプターの `git.walk_commits`
-- Git CLI アダプターの `git.cli.rev_list` と `git.cli.cat_file_batch`
-- 走査で返されたコミット数と最終的に出力されたレコード数
+責務は [Git の計測](telemetry-instrumentation.md#git-adapters)、記録の契約は [span](telemetry-catalog/spans.yaml) と [metric](telemetry-catalog/metrics.yaml) のカタログを参照してください。
 
 ## Benchmarking guidance
 
@@ -125,20 +110,20 @@ git --version
 
 推奨する比較手順は次のとおりです。
 
-1. 長い履歴があり、リリース間の差分が小さいリポジトリを選びます。
-2. 同じ `--ref` / `--since-ref` の抽出を、`runtime.gitAdapter: "isomorphic-git"` と `runtime.gitAdapter: "git-cli"` で 1 回ずつ実行します。
-3. 出力モード、ref、範囲、状態、プラグイン設定を同一に保ちます。
-4. プロファイルの行と最終件数を比較します。JSONL の行順は比較の対象外です。
+1. 過去の履歴が膨大でリリース間の差分が小さいリポジトリを選びます。
+2. 各アダプターで同じ `--ref` / `--since-ref` の抽出を繰り返します。
+3. 出力モード、ref、範囲、開始時の状態、プラグイン設定は同じにします。
+4. プロファイルの行と最終件数を比較します。JSONL の行順の違いは許容します。時間について結論を出す前に[比較の指針](../profiling.md#comparing-runs)に従ってください。
 
 比較に適したシナリオは次のとおりです。
 
-- `reachable(v9)` が大きく差分が小さい、`v9..v10` のようなリリース範囲。
-- マージが多く、isomorphic-git の certified-lazy ウォーカーがフォールバックする履歴。
-- 走査とコミットメタデータのコストを切り出せる、コミット単位の抽出。
-- 変更の検出、blob の読み取り、共通の差分計算のコストをプロファイル内の別々の行として比較する、ファイル単位の抽出。
+- `reachable(v9)` が大きく差分が小さい `v9..v10` 形式のリリース範囲。
+- isomorphic-git の certified-lazy 走査がフォールバックする、マージの多い履歴。
+- ファイル展開を省きつつ射影と書き込みを含むコミット単位の抽出。
+- 変更の検出、blob の読み取り、共通の差分処理のコストを比較するファイル単位の抽出。
 
 ## Current limitations and future work
 
-- CLI のファイル変更処理では、現在、コミットごとに `diff-tree` プロセスを 1 つ起動します。今後の作業として、常駐の `cat-file --batch` を通じてツリーオブジェクトを読み取り、TypeScript でツリー構造を比較する方式を調査する予定です。プロセス管理とキャンセルの指針は [`../handoff/git-cli-adapter-plan.md`](../handoff/git-cli-adapter-plan.md) に記録されています。
-- アダプターは設定ファイルでのみ選択できます。将来、利用者のワークフローに必要となるまでは、CLI による上書きは対象外です。
-- gitlode は引き続き、サポート対象のオブジェクト形式のプロファイルに従ってリポジトリのオブジェクト形式を制限します。この作業でサポート対象の OID 形式は増えません。
+- CLI のファイル変更の処理経路は現在、コミットごとに `diff-tree` プロセスを 1 つ起動します。今後、永続的な `cat-file --batch` 通信でツリーオブジェクトを読み取り、TypeScript でツリー構造を比較する方法を調査する予定です。どのように実装しても、管理下のプロセスのクリーンアップ、キャンセル、既存のアダプターの結果の契約を維持しなければなりません。
+- アダプターは設定でのみ選択します。将来の利用手順で必要性が認められない限り、CLI による上書きは引き続き対象外です。
+- gitlode は引き続きサポート対象のオブジェクト形式プロファイルでリポジトリのオブジェクト形式を制限しており、今回の作業で対応する OID 形式は増えません。
