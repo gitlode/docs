@@ -1,5 +1,5 @@
 ---
-sourceSha256: "31a2475fc8df485819eb97718dc1a8cffdf8f7a3a0b7dd52cc98e0b6d584f094"
+sourceSha256: "ea29303e65c9981db76556e38c24c3c2ef8fdae1cea615facee531d30e811137"
 ---
 
 # @gitlode/plugin-custom-field
@@ -97,14 +97,7 @@ JSON のパースやシリアライズを経ると、一部の数値リテラル
 
 ## Compatibility
 
-このパッケージは次のように宣言しています。
-
-```json
-"peerDependencies": {
-	"gitlode": "^0.10.0"
-}
-```
-
+対応する gitlode のバージョン範囲は、[`package.json`](package.json) の `peerDependencies.gitlode` で宣言されています。
 実行中の gitlode のバージョンがこの範囲を満たさない場合、gitlode は警告を出して処理を続行します。
 
 ## License

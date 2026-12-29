@@ -1,5 +1,5 @@
 ---
-sourceSha256: "d54b23bdd2283d1dbd2a3bbc48a0639df2197621e4ab6c2befd0f0aca974e02f"
+sourceSha256: "8a9e429408ef9cdf21147f60d4cdd8950b6f599e0a7c9a90d66e5053d15ea351"
 ---
 
 # @gitlode/plugin-identity-profile
@@ -154,14 +154,7 @@ gitlode -r main --config ./gitlode.config.json ./my-repo
 
 ## Compatibility
 
-このパッケージは次のように宣言しています。
-
-```json
-"peerDependencies": {
-  "gitlode": "^0.10.0"
-}
-```
-
+対応する gitlode のバージョン範囲は、[`package.json`](package.json) の `peerDependencies.gitlode` で宣言されています。
 実行中の gitlode のバージョンがこの範囲を満たさない場合、gitlode は警告を出して処理を続行します。
 
 ## License
