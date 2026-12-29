@@ -63,7 +63,7 @@ sourceSha256: "83f463f56efd27cc0466abdb31ee48b790a8c85a4e84c36bbef4e5dfcb181be2"
 
 - `refs` は任意の空でない文字列配列です。
 - `range` は任意のオブジェクトで、`sinceRef` または `sinceDate` のちょうど一方のキーを含みます。
-- `sinceDate` は `--since-date` と同じ ISO 8601 の検証ルールを使います。
+- `sinceDate` は [`--since-date` と同じ ISO 8601 の検証ルール](cli.md#range-filter-snapshot-mode-only)を使います。
 - `range` はスナップショット専用です（設定ファイルではインクリメンタルモードを指定できません）。
 
 ### output
