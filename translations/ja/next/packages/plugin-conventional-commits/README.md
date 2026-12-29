@@ -1,5 +1,5 @@
 ---
-sourceSha256: "1d39dcf597eb28c59ade52d136c82838d60047be6ba67c51b9b102799f411524"
+sourceSha256: "37f0aae3b3535d05d4031b6a0cdd6044ed17847d288e27777c163e3a057a16d9"
 ---
 
 # @gitlode/plugin-conventional-commits
@@ -69,6 +69,10 @@ gitlode -r main --config ./gitlode.config.json ./my-repo
 ペイロードの詳細な構造は、上流の `conventional-commits-parser` の結果に従います。
 よく使われるフィールドには `type`、`scope`、`subject`、`body`、`footer`、`notes`、`mentions`、`references` があります。
 
+例えば、`fix: #1 Fixes #2` からは 2 件の参照が得られます。アクション `Fixes` が付くのは 2 件目だけです。`#general` のようなラベルは issue への参照に数えません。パーサーの更新により、過去のコミットを再抽出したときにこれらの結果が変わることがあります。
+
+例えば、`fix: #1 Fixes #2` からは 2 件の参照が得られます。アクション `Fixes` が付くのは 2 件目だけです。`#general` のようなラベルは issue への参照に数えません。パーサーの更新により、過去のコミットを再抽出したときにこれらの結果が変わることがあります。
+
 ## Configuration
 
 このプラグインには固有の設定項目はありません。
@@ -88,14 +92,7 @@ gitlode -r main --config ./gitlode.config.json ./my-repo
 
 ## Compatibility
 
-このパッケージは次のように宣言しています。
-
-```json
-"peerDependencies": {
-	"gitlode": "^0.10.0"
-}
-```
-
+対応する gitlode のバージョン範囲は、[`package.json`](package.json) の `peerDependencies.gitlode` で宣言されています。
 実行中の gitlode のバージョンがこの範囲を満たさない場合、gitlode は警告を出して処理を続行します。
 
 ## License
