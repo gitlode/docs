@@ -1,5 +1,5 @@
 ---
-sourceSha256: "c04690521032cf6d8e2a2e0501e7aa9e822f5f580dc66f3d1627935cc7bb7a1e"
+sourceSha256: "2a7a2afbf4e315856ce55170f9310a6f116b8eb448eb92a57686394db743b83a"
 ---
 
 # Plugin System Design
@@ -9,6 +9,8 @@ sourceSha256: "c04690521032cf6d8e2a2e0501e7aa9e822f5f580dc66f3d1627935cc7bb7a1e"
 この文書は、gitlode のプラグインランタイムと公式プラグインパッケージの方針を定める正規の設計契約です。gitlode と外部プラグインの間の契約、設定ファイルの形式、ライフサイクルモデル、情報を付加するパイプライン、および公式の `@gitlode/plugin-*` パッケージの要件を扱います。
 
 プラグイン作者向けの公開インターフェースは引き続き `gitlode/plugin-api` です。リリースの型宣言には公開対象の非公開基盤型と契約型がインライン展開されるので、プラグイン作者は非公開の `@gitlode/internal-*` ワークスペースをインストールしたり、インポートしたりしません。
+
+> **テレメトリへの移行状況**：以下の `Tracer` と `Meter` を含むランタイムコンテキストは本番のワーカー実行に実装済みです。プラグインはセッションが所有する OpenTelemetry の計測器を明示的に受け取り、移行用のプロファイラー契約は公開されません。本書と正式な[テレメトリ設計](telemetry.md)。
 
 ---
 
@@ -71,8 +73,11 @@ export default async function factory(config: unknown): Promise<ProjectorPlugin>
 返されるオブジェクトは `ProjectorPlugin` を実装する必要があります。
 
 ```typescript
+import type { Meter, Tracer } from "@opentelemetry/api";
+
 interface PluginRuntimeContext extends DiagnosticReporter {
-  readonly profiler?: StageProfiler;
+  readonly tracer: Tracer;
+  readonly meter: Meter;
 }
 
 interface ProjectorPlugin {
@@ -90,7 +95,7 @@ interface ProjectorPlugin {
 type PluginInitResult = { type: "ready" } | { type: "fatal"; message: string };
 ```
 
-`init(runtime)` は必須です。ランタイムコンテキストは、プラグイン単位の診断（`warn`、`error`）に加え、`--profile` が有効な場合は任意のプラグイン単位のプロファイラーを保持します。`init(runtime)` が `{ type: "fatal" }` を返した場合や例外を投げた場合、抽出開始前に終了コード 1 で実行を中断します。複数のプラグインが失敗した場合は、終了前にすべての失敗を報告します。
+`init(runtime)` は必須です。ランタイムコンテキストは、プラグイン単位の診断（`warn`、`error`）に加え、プラグイン単位の OpenTelemetry API の `Tracer` と `Meter` を保持します。これらは常に存在し、Disabled と初期化時の Degraded では、無関係なグローバルプロバイダーから隔離された API の no-op 動作を使います。セッションルートの trace/span ID は無効ですが、有効な親を明示した no-op の子は記録せずに親のコンテキストを維持できます。プラグインは無効化されたルートの識別子を相関付けに使ってはいけません。これらの状態では manager を設置しないため、非同期処理での自動伝播には既存の互換性のある context manager が必要です。[テレメトリの意味論](telemetry-runtime.md#worker-telemetry-session)を参照してください。`init(runtime)` が `{ type: "fatal" }` を返した場合や例外を投げた場合、抽出開始前に終了コード 1 で実行を中断します。複数のプラグインが失敗した場合は、終了前にすべての失敗を報告します。
 
 ### `ProjectionContext`
 
@@ -159,7 +164,7 @@ type PluginProjectionResult =
 2. **エントリーポイントの解決** — 各プラグインのモジュールを解決し、インポートします。ファクトリー関数は宣言された `config` の値を渡して呼び出します。
 3. **初期化** — すべての `init()` メソッドを並列に呼び出します。いずれかが `fatal` を返すか例外を投げた場合は、実行を中断します。
 4. **抽出** — `EnrichingFactProjector` は注入された基本の projector に機能を付加し、すべての fact について各プラグインの `project()` を宣言順で呼び出します。
-5. **プロファイリング** — `--profile` が有効な場合、各プラグインは `init(runtime)` で任意のプロファイラーを受け取ります。gitlode は `elapsed/projection/plugins/<namespace>` の下にプラグイン用のプロファイラーを作成しますが、射影全体を計測するか、内部の細かな手順を計測するか、まったく使用しないかはプラグインが決めます。
+5. **テレメトリ** — 各プラグインは、取得できる場合はプラグインのパッケージ名とバージョンから instrumentation scope を導出し、取得できない場合は名前空間に基づく種類数の限られた代替値を使う tracer と meter を受け取ります。プラグインは `--profile` による分岐なしに、数を制限した span の作成や metric の事前作成ができます。
 
 ---
 
@@ -189,7 +194,9 @@ type PluginProjectionResult =
 - **情報を付加する射影はプラグインランタイムの責務です。** `EnrichingFactProjector` は注入された `FactProjector` に機能を付加し、基本の抽出実装をインポートしたり再実装したりしません。
 - **`plugin-api` はプラグイン作者向けの契約を定義します。** `ProjectorPlugin`、`PluginFactory`、初期化と射影の結果、射影の値とコンテキスト、失敗時の方針、ランタイムコンテキスト、名前空間は `src/plugin-api/` にあります。`src/plugin-api.ts` はパッケージのエクスポート用のファサードにすぎません。
 - **ホストのレジストリは公開 API ではありません。** `PluginEntry` は `src/plugin-runtime/types.ts` にあり、`gitlode/plugin-api` からはエクスポートされません。
-- **fact ごとのプラグインのプロファイリングはプラグインが制御します。** `EnrichingFactProjector` は、すべての `project()` 呼び出しをホスト側の計測でラップすることはなくなりました。プラグインが射影をプロファイリングする場合は、`init(runtime)` で受け取った任意のプロファイラーを使います。
+- **ホストによる fact ごとのトレースは原則禁止です。** `EnrichingFactProjector` はプラグインと fact の組み合わせごとの呼び出しに個別の span を作成しません。ホストは種類を制限した射影結果の件数と所要時間のヒストグラムを記録し、プラグインは独自に数を制限した内部 span と metric を作成できます。ホストの正確な metric 名、コールバックの境界、結果、属性は[テレメトリの metric カタログ](telemetry-catalog/metrics.yaml)で定義します。
+- **プラグインのテレメトリにはプラグインの scope を使います。** 解決できる場合はパッケージ名とバージョンで scope を識別します。1 つのパッケージを複数の出力名前空間に登録しても、名前空間を metric の属性には追加しません。scope は計測機能を提供するパッケージを識別し、それを通じて注入される任意のワークロードは識別しません。将来、汎用 IPC やカスタムスクリプトのプラグインで、別途レビューを経た種類数に上限のあるワークロードの分類軸が必要になる可能性がありますが、現時点ではその用途を見越して名前空間、スクリプトの識別情報、設定を組み込むことはしません。
+- **ローカルプロファイルではプラグインに制限を設けます。** プラグインの span は呼び出し回数、所要時間、エラーに寄与しますが、任意のプラグイン属性は含めません。初期段階ではプラグインが作成した metric をローカルプロファイルに含めません。
 - **Git アダプターや出力レイヤーの内部からプラグインを呼び出してはいけません。** レイヤーをまたぐこの呼び出しはアーキテクチャ上の境界に違反します。
 - **`extensions` フィールドは抽出レコードの責務です。** `ProjectedExtensions` と `ProjectedExtensionValue` は `packages/internal-contracts/src/extraction-api/records.ts` で定義しています。後者はシリアライズ可能な非 null のプラグインペイロード値と、ホストが所有する特別な値 `null` を含みます。プラグインがその値を生成できるのは `skip`、または `skip-fact` のもとでの `fatal` を通じて間接的に行う場合だけであり、`success.data` で `null` を返すことはできません。
 - **gitlode が保証するのは `extensions` の外側の契約だけです。** これには名前空間のキーの配置、有効なプラグインがない場合の省略、宣言順の維持、および `null` の意味が含まれます。プラグインの非 null のペイロードの内部構造は、プラグインの作者と、ユーザーが選んだ名前空間と設定の組み合わせの両方によって決まります。
