@@ -33,7 +33,7 @@ pinned commit and detecting changes to a translation's English source.
 | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [Publication services](../../src/publishing/)                                        | Acquire Git objects, stage selected files, prepare pages and navigation. Also provide static serving and HTML reference validation. These modules have no VitePress dependency.       |
 | [VitePress adapter](../../src/ssg/vitepress/)                                        | Consume prepared pages, generate renderer inputs, invoke VitePress and assemble edition outputs. Own checks that depend on theme markup, version controls or the search index format. |
-| [Site configuration](../../site/vitepress/)                                          | Configures the VitePress default theme, including language controls, fallback markup and edition navigation. The adapter copies these trusted files into each build root.             |
+| [Site configuration](../../site/vitepress/)                                          | Configures the VitePress default theme, including language controls, translation notices and edition navigation. The adapter copies these trusted files into each build root.         |
 | [Publication CLI](../../src/publishing/cli.ts) and [site CLI](../../src/cli/site.ts) | Dispatch source acquisition and review, staging and translation transfer to publication services, and preparation, build, preview and HTTP verification to the adapter.               |
 | [Validation workflow](../../.github/workflows/ci.yml)                                | Run automated checks and verify a complete site build on branch pushes and pull requests targeting `main`.                                                                            |
 | [Deployment workflow](../../.github/workflows/deploy.yml)                            | Check the approved revision, build and verify the site, and publish that run's artifact. The deploy job holds Pages and OIDC write permissions.                                       |
@@ -148,6 +148,12 @@ in Git.
 | Translation and different hash             | Japanese body with a source-change notice.                                                                                    |
 | Missing or invalid translation frontmatter | Build error.                                                                                                                  |
 
+The [adapter](../../src/ssg/vitepress/build.ts) writes each document's status to
+`translationStatus` in the generated Markdown frontmatter. The
+[notice renderer](../../site/vitepress/translation-notices.ts) owns the Japanese wording and
+renders a single warning block before the document heading for `missing` and `source-changed`.
+Only `missing` wraps the following English body in `<div lang="en">`. The notice stays in Japanese.
+
 Three hashes in a page's input record answer different questions.
 
 | Field                 | What it identifies                                                                                                                                        |
@@ -213,7 +219,9 @@ after content preparation.
   a rendered match after normalizing CRLF and trimming outer whitespace. The rendered table count
   must be at least the number of source tables.
 - [Localization checks](../../src/ssg/vitepress/validate-localization.ts) inspect the document
-  language, same-page language switch, translation notices and English fallback markup.
+  language, same-page language switch and English fallback markup. They compare the number
+  and kind of `data-translation-notice` blocks with the prepared page status and check each
+  block's styling classes, accessible label, language and nonempty title and message.
   [Version checks](../../src/ssg/vitepress/validate-version.ts) inspect the homepage actions and
   the edition menu on each locale's landing page and documents in the combined site.
 - [Output validation](../../src/publishing/validate-output.ts) requires one H1 on the mounted

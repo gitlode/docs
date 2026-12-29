@@ -214,8 +214,8 @@ symlink blobs, output path containment, translation replacement and recovery, Ma
 route/link rewriting, and built HTML validation failures. Generated test fixtures remain ignored
 for diagnosis.
 
-Keep Node's default process isolation when running the Mermaid and numbered heading tests.
-The pinned VitePress version caches one Markdown renderer per process. Running both files in
+Keep Node's default process isolation when running the localization, Mermaid and numbered heading tests.
+The pinned VitePress version caches one Markdown renderer per process. Running these files in
 one process can silently reuse the first file's plugin configuration.
 
 [Documentation validation](../../.github/workflows/ci.yml) runs on pushes to any branch and on
