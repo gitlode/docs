@@ -1,7 +1,13 @@
 import { join } from "node:path";
 
-import { sourceTree } from "./markdown.ts";
-import { fetchSource, git, isPublicationPath, loadNavigation, loadSources } from "./pipeline.ts";
+import {
+  fetchSource,
+  git,
+  isPublicationPath,
+  loadNavigation,
+  loadSources,
+  sourceTree,
+} from "./pipeline.ts";
 
 export function reviewSource(root: string, edition: string, ref?: string) {
   const sources = loadSources(root);

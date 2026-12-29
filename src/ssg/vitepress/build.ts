@@ -166,7 +166,7 @@ export function prepareSite(
     root: siteRoot,
     base,
     pages: content.pages.map(
-      ({ source: _source, markdown: _markdown, body: _body, title: _title, ...page }) => page,
+      ({ source: _source, markdown: _markdown, title: _title, ...page }) => page,
     ),
   };
   write(output, "inputs.json", JSON.stringify(report, null, 2));

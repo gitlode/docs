@@ -1,4 +1,4 @@
-import { join, posix } from "node:path";
+import { posix } from "node:path";
 
 import type { Root } from "mdast";
 import { toString } from "mdast-util-to-string";
@@ -6,61 +6,47 @@ import { remark } from "remark";
 import remarkGfm from "remark-gfm";
 import { visit } from "unist-util-visit";
 
-import { git, validatePath } from "./pipeline.ts";
+import { validatePath } from "./pipeline.ts";
+import type { SourceTree } from "./pipeline.ts";
 
 const processor = remark().use(remarkGfm);
-export interface TreeEntry {
-  mode: string;
-  type: string;
-}
-export type SourceTree = Map<string, TreeEntry>;
-export interface LinkContext {
+
+interface LinkSource {
   sourcePath: string;
   commit: string;
-  routes: Map<string, string>;
   tree: SourceTree;
+}
+
+export interface LinkContext extends LinkSource {
+  routes: Map<string, string>;
+  /** Prefix for internal links in the body language, before the renderer adds its deployment base. */
   base: string;
 }
 
-export function sourceTree(root: string, commit: string): SourceTree {
-  const tree: SourceTree = new Map();
-  for (const line of git(join(root, ".generated/source"), ["ls-tree", "-r", "-t", "-z", commit])
-    .toString()
-    .split("\0")) {
-    if (!line) continue;
-    const match = /^(\d+) (blob|tree|commit) [a-f0-9]+\t(.+)$/.exec(line);
-    if (!match) throw new Error("Unexpected Git tree entry.");
-    tree.set(match[3], { mode: match[1], type: match[2] });
-  }
-  return tree;
+interface RelativeLink {
+  url: string;
+  target: string;
+  suffix: string;
 }
 
-/** Pin references that exist only in the sending edition before copying a translation. */
-export function prepareTransferLinks(
-  source: string,
-  context: LinkContext,
-  destination: SourceTree,
-) {
+/**
+ * Keep shared links relative, even if the destination does not publish them.
+ * Pin origin-only targets to GitHub. Avoid reserializing an unchanged translation.
+ */
+export function prepareTransferLinks(source: string, origin: LinkSource, destination: SourceTree) {
   const tree = parseSafeMarkdown(source);
   let changed = false;
   visit(tree, (node) => {
     if (node.type !== "link" && node.type !== "definition") return;
-    if (/^(https?:|mailto:|#)/i.test(node.url)) return;
-    const path = posix
-      .normalize(
-        posix.join(
-          posix.dirname(context.sourcePath),
-          decodeURIComponent(node.url.split(/[?#]/)[0]),
-        ),
-      )
-      .replace(/\/$/, "");
-    if (destination.has(path)) return;
-    node.url = rewriteLink(node.url, context);
+    const link = relativeLink(node.url, origin.sourcePath);
+    if (!link || destination.has(link.target)) return;
+    node.url = resolveTarget(link, origin).pinnedUrl;
     changed = true;
   });
   return changed ? processor.stringify(tree) : source;
 }
 
+/** Return a locale-independent directory route. A selected README owns its parent route. */
 export function routeFor(sourcePath: string): string {
   validatePath(sourcePath);
   const packageReadme = /^packages\/(gitlode|plugin-[a-z0-9-]+)\/README\.md$/.exec(sourcePath);
@@ -74,11 +60,11 @@ export function routeFor(sourcePath: string): string {
     : path.replace(/\.md$/, "/");
 }
 
-export function rewriteLink(url: string, context: LinkContext): string {
-  if (/^(https?:|mailto:)/i.test(url)) return url;
+/** Resolve against the English source directory and preserve the encoded query and fragment. */
+function relativeLink(url: string, sourcePath: string): RelativeLink | undefined {
+  if (/^(https?:|mailto:|#)/i.test(url)) return;
   if (/^[a-z][a-z\d+.-]*:/i.test(url) || url.startsWith("//"))
     throw new Error(`Unsafe URL: ${url}`);
-  if (url.startsWith("#")) return url;
   const match = /^([^?#]*)([?#].*)?$/.exec(url);
   if (!match) throw new Error(`Invalid URL: ${url}`);
   const rawPath = match[1];
@@ -86,17 +72,28 @@ export function rewriteLink(url: string, context: LinkContext): string {
   const decoded = decodeURIComponent(rawPath);
   if (!decoded || decoded.startsWith("/") || decoded.includes("\\") || /[\x00-\x1f]/.test(decoded))
     throw new Error(`Unsafe local URL: ${url}`);
-  const path = posix.normalize(posix.join(posix.dirname(context.sourcePath), decoded));
-  validatePath(path.replace(/\/$/, ""));
-  const target = path.replace(/\/$/, "");
+  const path = posix.join(posix.dirname(sourcePath), decoded);
+  return { url, target: validatePath(path.replace(/\/$/, "")), suffix };
+}
+
+function resolveTarget({ url, target, suffix }: RelativeLink, context: LinkSource) {
   const entry = context.tree.get(target);
   if (!entry || !["100644", "100755", "040000"].includes(entry.mode))
     throw new Error(`Missing or unsafe target in ${context.sourcePath}: ${url}`);
+  const directory = entry.type === "tree";
+  const pinnedUrl = `https://github.com/gitlode/gitlode/${directory ? "tree" : "blob"}/${context.commit}/${target}${suffix}`;
+  return { directory, pinnedUrl };
+}
+
+/** The tree establishes existence. Only the staged selection can supply an internal route. */
+export function rewriteLink(url: string, context: LinkContext): string {
+  const link = relativeLink(url, context.sourcePath);
+  if (!link) return url;
+  const { directory, pinnedUrl } = resolveTarget(link, context);
   const published =
-    context.routes.get(target) ??
-    (entry.type === "tree" ? context.routes.get(`${target}/README.md`) : undefined);
-  if (published !== undefined) return `${context.base}${published}${suffix}`;
-  return `https://github.com/gitlode/gitlode/${entry.type === "tree" ? "tree" : "blob"}/${context.commit}/${target}${suffix}`;
+    context.routes.get(link.target) ??
+    (directory ? context.routes.get(`${link.target}/README.md`) : undefined);
+  return published === undefined ? pinnedUrl : `${context.base}${published}${link.suffix}`;
 }
 
 export function parseSafeMarkdown(source: string): Root {
@@ -133,7 +130,5 @@ export function prepareMarkdown(source: string, context: LinkContext) {
     if (node.type === "link" || node.type === "definition")
       node.url = rewriteLink(node.url, context);
   });
-  const markdown = processor.stringify(tree);
-  const body = processor.stringify({ ...tree, children: tree.children.slice(1) });
-  return { title, markdown, body };
+  return { title, markdown: processor.stringify(tree) };
 }

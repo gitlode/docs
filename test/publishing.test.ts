@@ -264,6 +264,9 @@ test("next navigation selects and orders both locales without changing stable or
   assert.ok(
     next.pages.find((page) => page.route === "en/usage/")?.markdown.includes("/en/profiling/"),
   );
+  const fallback = next.pages.find((page) => page.route === "ja/usage/");
+  assert.equal(fallback?.status, "missing");
+  assert.ok(fallback.markdown.includes("/en/profiling/"));
   assert.ok(
     stable.pages[0].markdown.includes(`github.com/gitlode/gitlode/blob/${commit}/${guide}`),
   );
@@ -287,6 +290,24 @@ test("staging captures the sidebar and includes group labels in the configuratio
   const sidebar = (staging: string) => prepareContent(root, "next", "/", { staging }).navigation;
   assert.equal(sidebar(before)[0].label, "Guides");
   assert.equal(sidebar(after)[0].label, "Getting started");
+});
+
+test("preparation reads translations after staging and distinguishes all three page hashes", () => {
+  const { root, sources, repository, commit } = fixture();
+  const staging = stage(root, sources);
+  const original = readDocument(repository, commit, file);
+  const checkedHash = "b".repeat(64);
+  const translated = "# Guide\n\n本文\n";
+  const directory = safeDirectory(root, "translations/ja/next/" + dirname(file));
+  writeFileSync(join(directory, basename(file)), serializeTranslation(translated, checkedHash));
+
+  const [english, japanese] = prepareContent(root, "next", "/", { staging }).pages;
+  assert.equal(english.sha256, original.sha256);
+  assert.equal(english.checkedSourceSha256, undefined);
+  assert.equal(japanese.status, "source-changed");
+  assert.equal(japanese.sha256, original.sha256);
+  assert.equal(japanese.checkedSourceSha256, checkedHash);
+  assert.equal(japanese.contentSha256, createHash("sha256").update(translated).digest("hex"));
 });
 
 test("transfer replaces destination translations, removes unused files, and preserves checked hashes", () => {
