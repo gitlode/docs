@@ -1,5 +1,5 @@
 ---
-sourceSha256: "a775ccd8c5dd88d6d27961044b3a2afd32083fcc8959d553e60956bafd66af02"
+sourceSha256: "7efe941cfa57f3da71acef90064de97877477f05710586718959530a5171c467"
 ---
 
 # Commit Traversal Internals
@@ -46,7 +46,7 @@ export interface DagTopologyPort<NodeId extends PropertyKey, DomainHint = undefi
 
 正しさを保証するための状態は `NodeId` をキーとします。DAG コアはドメインのノード型を知らず、`NodeId` の値を順次返します。
 
-Git コミットの場合、`IsomorphicGitAdapter` は `NodeId` を `CommitOid` に対応付けます。アダプター内部の `CommitTopologyAdapter` が `DagTopologyPort<CommitOid, CommitPathSchedulingHint>` を実装し、必要に応じてコミットオブジェクトを読み取って親を後続ノードに変換し、DAG コアが返した OID をアダプターが `RawCommit` オブジェクトに戻せるよう `readCommit(oid)` を公開します。gitlode のほかの部分は、引き続き Git アダプターからコミットオブジェクトを受け取ります。
+Git コミットの場合、`IsomorphicGitAdapter` は `NodeId` を `CommitOid` に対応付けます。アダプター内部の `CommitTopologyAdapter` は `DagTopologyPort<CommitOid, CommitPathSchedulingHint>` を実装し、必要に応じてコミットオブジェクトを読み取って親を後続ノードに射影し、DAG コアが返した OID をアダプターが `RawCommit` オブジェクトに戻せるよう `readCommit(oid, purpose)` を公開します。gitlode のほかの部分は引き続き Git アダプターからコミットオブジェクトを受け取ります。
 
 これにより、戦略のコードはグラフ走査に集中できます。isomorphic-git のコミットオブジェクト、タイムゾーンの正規化、コミットオブジェクトのキャッシュ、バックエンドのエラーの変換は、アダプターの境界内にとどまります。
 
@@ -80,8 +80,8 @@ phase-certified プロトタイプは `walkDagNodeIdsPhaseCertifiedDifference()`
 
 戦略の名前は走査ロジックを表します。
 
-- `eagerExclude` は、包含側を走査する前に、除外側から到達可能な集合全体を先に構築します。
-- `certifiedLazy` は、除外側の全走査を遅らせ、遅らせたトポロジー展開が結果集合に影響しないと証明した後、または差集合の完全な計算にフォールバックした後にのみ結果を返します。
+- `eager-exclude` は包含側の走査前に除外側の到達可能集合全体を構築します。
+- `certified-lazy` は除外側の全走査を遅らせ、遅延したトポロジー展開が結果集合に影響しないことを証明するか、完全な差し引きにフォールバックしてから結果を返します。
 
 ## Frontier policy
 
@@ -108,7 +108,7 @@ phase-certified プロトタイプは `walkDagNodeIdsPhaseCertifiedDifference()`
 
 `walkDagNodeIdsCertifiedLazy()` は本番のデフォルトです。
 
-除外境界が指定されていない場合は、最適化すべき除外側の判定がないため、`walkDagNodeIdsEagerExclude()` に委譲します。
+除外境界がない場合、[実装](../../../internal-foundation/src/dag/traversal.ts)は `walkDagNodeIdsEagerExcludeCore()` を直接再利用します。走査全体の観測と完了処理は certified-lazy 操作が担います。
 
 除外境界が存在する場合は、DAG の両側を遅延して調べます。
 
@@ -161,22 +161,25 @@ certified-lazy 走査は、証明条件が成立した場合、意図的に古�
 
 走査の計測は、同じ結果集合を求める戦略の効率を比較するためのもので、利用者向けの安定した契約を定めるためのものではありません。診断の主眼は、最終的なコミット集合を返すまでに必要だったグラフ処理とコミットオブジェクト処理の量です。
 
-計測の境界は実装の境界に沿います。
+計測の境界でも汎用 DAG と Git 実装の分離を維持します。
 
-- DAG 走査コアは、トポロジーと戦略の処理を記録します。
-- Git アダプターは、コミットオブジェクトの読み取り、コミットのキャッシュヒット、返したコミットオブジェクトを記録します。
+- DAG 走査コアは、OpenTelemetry の型や `gitlode.*` の名前を含まない、アルゴリズムに依存しない観測フックを通じてトポロジーと戦略に関する処理を報告します。
+- Git 実装はこれらのフックをカタログにある `gitlode.dag` の観測に結び付けます。
+- Git アダプターはコミットオブジェクトの読み取り、コミットキャッシュのヒット、返したコミットオブジェクトも記録します。
 
 つまり、DAG コアではコミットの読み取りなどの Git 固有の用語ではなく、後続ノードの展開などのグラフの用語を使います。Git リポジトリでは、通常、後続ノードの展開に伴ってアダプターがコミットオブジェクトを読み取るか再利用して親の OID を得ますが、そのオブジェクト単位のコストはアダプターのテレメトリーに属します。
 
-`dag.traversal` は、`reachable(start) - reachable(exclude)` を求める戦略単位の処理を記録します。選択した戦略と、`yielded_nodes`、`traversal_steps`、`successor_expansions`、`main_expansions`、`exclude_expansions`、`stale_steps` などの共通カウンターを含みます。戦略固有の診断には、該当する場合に `result=certified|fallback`、`fallback_reason`、`excluded_nodes`、`fallback_removed` が含まれます。
+[Git バインディング](../../../git-adapters/src/git-impl/telemetry/dag-metric-recorder.ts)は差集合演算を `gitlode.dag.traversal` で囲みます。この span は戦略、除外、完了を記述します。別の [DAG metric](telemetry-instrumentation.md#dag-traversal) が操作の終了時に処理量を記録します。例えば、`gitlode.dag.step.processed` と `gitlode.dag.successor.expansion` を `gitlode.dag.node.yielded` と比較します。主処理と除外処理を区別するには `gitlode.dag.role` ごとに展開を確認します。保守的なフォールバックの判断と理由は `gitlode.dag.fallback` で確認します。
 
-`dag.reachable` は最上位の `reachable(...)` の処理を記録します。`yielded_nodes` カウンターは、その到達可能集合のノード数を表します。到達可能集合の走査を `dag.traversal` の除外集合を集める内部段階として使うときは、公開ファサードを経由せず、再利用可能なコアを使います。その場合、内部の走査で返されたノードは親の `yielded_nodes` に含めず、呼び出し側が集合の大きさを `excluded_nodes` として記録します。
+証明の解釈には戦略と除外フラグを使ってください。例えば、除外開始点のない走査でも `gitlode.dag.certification.result` が `certified` になることがあります。その値だけでは経路の証明によって処理を省けたとはいえません。同様に、終了理由が `frontier-exhausted` というだけでは phase-certified 戦略とは特定できません。
 
-公開の操作としてエクスポートする DAG 走査関数は、操作単位でテレメトリーの意味を維持するべきです。再利用可能な走査実装はコンテキスト固有のテレメトリーのオブザーバーを受け取ることができ、それによって呼び出し側は、同じグラフ処理をそれを含む操作の用語で報告できます。ヘルパーがリポジトリ内の別の戦略モジュール向けに技術上エクスポートされているかどうかよりも、走査ドメインの公開操作を表すかどうかが重要です。
+単独の到達可能性走査では `gitlode.dag.reachable` を使い、返すノードを数えます。除外集合全体が必要な差集合走査は到達可能性走査のコアを直接呼び出します。そのステップと展開は外側の操作に加算されます。返却数には結果ノードだけを数えます。集合の構築後、その大きさを `gitlode.dag.node.excluded` に加算します。収集が途中で失敗すると、現在の実装では除外ノード数を伴わずにステップ数を報告することがあります。
 
-アダプター側の `git.walk_commits` span は、`commits_yielded`、バックエンドでの総 `commit_reads`、用途別の読み取りとキャッシュのカウンターを記録します。`topology_commit_reads` と `topology_commit_cache_hits` は、DAG の後続ノードを求める際のコミットオブジェクトへのアクセスを表します。`materialize_commit_reads` と `materialize_commit_cache_hits` は、返された OID を `RawCommit` オブジェクトに変換する際のアクセスを表します。キャッシュは意図的に両方の用途で共有しますが、オブジェクトへの変換時のキャッシュヒットによって DAG のトポロジー走査にキャッシュが役立ったかどうかが見えなくならないよう、カウンターは分けています。総 `commit_reads` と `commits_yielded` を比較すると、走査で結果よりもどれだけ多くコミットを読み取ったかが分かります。DAG のカウンターを見ると、どの走査経路が余分なトポロジー処理を引き起こしたかが分かります。
+公開操作としてエクスポートする DAG 走査関数では、操作単位の観測の意味を維持するべきです。再利用可能な走査実装は、同じグラフ処理を呼び出し元が外側の操作の語彙で報告できるよう、文脈に固有でアルゴリズムに依存しない observer を受け取っても構いません。observer は事実とライフサイクルの遷移を報告し、OpenTelemetry の名前、計測器、属性、ステータスは選びません。ヘルパーがリポジトリ内の別の戦略モジュール向けに技術的にエクスポートされているかより、走査ドメインの公開操作を表すかが重要です。
 
-走査契約のテストは、主に汎用 DAG サブシステムを検証するため、`packages/gitlode/test/dag/` にあります。Git のタイムスタンプ優先ポリシーと合成グラフでの処理効率のテストは、汎用の DAG フィクスチャを使う場合でもポリシーが Git 固有であるため、`packages/gitlode/test/git-impl/commit-traversal/` にあります。
+この処理を [isomorphic-git アダプター](../../../git-adapters/src/git-impl/isomorphic-git-adapter.ts)と比較します。`gitlode.git.commit.walk` span がストリームを囲みます。独立した `gitlode.git.commit.yielded` カウンターとコミットの `gitlode.git.object.read` を比較します。`gitlode.git.object.purpose` で `topology`（親の検索）と `materialize`（コミットの返却）を区別します。両方が走査ごとに同じキャッシュを使います。追加のグラフ処理がバックエンドの読み取りにつながったと判断する前に、目的別の検索数とヒット数を確認してください。[プロファイルの集計](telemetry-runtime.md#retained-measurements)には複数の走査が含まれることがあります。
+
+[汎用 DAG テスト](../../../internal-foundation/test/dag/)、Git 固有の[戦略テスト](../../../git-adapters/test/git-impl/commit-traversal/)、[バインディングテスト](../../../git-adapters/test/git-impl/dag-telemetry-binding.test.ts)を参照してください。
 
 契約のテストスイートでは次を検証します。
 
@@ -195,10 +198,10 @@ certified-lazy 走査は、証明条件が成立した場合、意図的に古�
 
 ## Known limitations and future work
 
-- 証明の対象は除外側の開始ノードの直接の後続ノードより先には進みません。リリースより数世代前に分岐したブランチは、現在フォールバックします。
-- 経路が分岐する場合、部分的な証明は行わず、保守的なフォールバックを使います。
-- Git のタイムスタンプを優先するフロンティアの順序は、phase-certified プロトタイプの明示的な注入ポリシーとして実装しています。本番の certified-lazy の順序は引き続きタイムスタンプを参照せず、Git DAG の正しさはタイムスタンプの単調性に依存してはいけません。
-- 実験的な certified-closure 戦略に使う phase-certified プロトタイプのテレメトリーは、この文書で定義しています。今後のテレメトリーの変更でも、汎用 DAG と Git アダプターの境界を保つべきです。
+- 証明は除外開始ノードの直接の後続ノードより先には進みません。リリースの数世代前に分岐したブランチでは現在フォールバックします。
+- 経路が分岐する場合は部分的な証明がなく、保守的にフォールバックします。
+- Git のタイムスタンプを優先したフロンティアの順序付けは、phase-certified のプロトタイプに明示的に注入するポリシーとして実装しています。本番の certified-lazy の順序付けは引き続きタイムスタンプを調べず、Git DAG の正しさをタイムスタンプの単調性に依存させてはいけません。
+- 実験的な戦略は[共通の DAG シグナル](telemetry-instrumentation.md#dag-traversal)を使います。スケジューリングの詳細は汎用の観測境界の内側に留めてください。
 
 ## Phase-certified prototype closure resolution
 
@@ -210,7 +213,7 @@ certified-lazy 走査は、証明条件が成立した場合、意図的に古�
 
 したがって、閉包フロンティアは分岐のスケジューリングが必要な場合にのみ作成します。終端または後続ノードが 1 個の根では作成せず、分岐する根ではその閉包フェーズに対して新規のフロンティアを 1 つ作成し、同じフェーズで入れ子になった分岐ではそのフロンティアを再利用します。フロンティアは引き続きスケジューリング専用の抽象化で、訪問済みの状態、辺の状態、証明状態、分岐の正しさを保証するための状態は管理しません。
 
-根の分類も走査の処理量に含めます。根の展開では実際に `DagTopologyPort.getSuccessors()` を呼び出し、`traversal_steps`、`successor_expansions`、`exclude_expansions` を 1 回増やします。分岐した閉包のフロンティア項目もトポロジーを展開するときにこれらの展開カウンターを増やすため、展開カウンターは実際のトポロジーアクセスと一致し続ける必要があります。後続ノードが 1 つの閉包の根では、後続ノードの記述子にあるドメインヒントを、次の除外フェーズに渡す閉じた境界のヒントとして引き継ぎます。この処理では読み取り済みの後続ノードの記述子を用い、境界ノード自体のメタデータを先読みしてはいけません。
+ルートの分類は処理済みステップ 1 回と除外側の後続ノード展開 1 回に数えます。各展開は、分岐閉包のフロンティア項目からの呼び出しも含め、実際の `DagTopologyPort.getSuccessors()` 呼び出しに対応します。後続ノードが 1 つの閉包ルートでは、後続ノード記述子のドメインヒントを、次の除外フェーズに渡す閉じた境界のヒントとして引き継ぎます。ここでは読み取り済みの後続ノード記述子を使い、境界ノード自身のメタデータを先読みしてはいけません。
 
 ## Phase-certified prototype frontier injection
 
@@ -233,26 +236,20 @@ Git のタイムスタンプ優先の実験では、同じコミットタイム�
 
 `packages/internal-foundation/src/dag/phase-certified.ts` は、同じ差集合の契約 `reachable(includeStart) - reachable(excludeStart)` を持つプロトタイプ戦略のファサードです。ファサードは、包含側の処理、除外側の閉包フェーズ、フロンティアのライフサイクル、結果の確定に基づく終了、操作単位のテレメトリーを調整します。`packages/internal-foundation/src/dag/certified-closure.ts` は分岐・枝・合流と閉じた境界の状態を、`packages/internal-foundation/src/dag/phase-certified-difference-state.ts` は包含側のグラフと証明済み除外の統合を、`packages/internal-foundation/src/dag/phase-certified-types.ts` は共通の汎用契約を担当します。プロトタイプへの接続は内部の実験用の選択機構を通じてのみ行い、計測は本番の DAG 走査と同じ操作単位の境界に従うため、FIFO やタイムスタンプ優先の実行を certified-lazy と比較できます。
 
-`walkDagNodeIdsPhaseCertifiedDifference()` は `strategy=phaseCertified` の `dag.traversal` span を 1 つ記録します。内部の閉包フェーズは子の `dag.certified_closure` span を作らず、その処理を外側の走査の span に集約します。共通カウンターは、本番の戦略と同じグラフ上の意味を持ちます。
+Git バインディングは `gitlode.dag.strategy` を `phase-certified` に設定した単一の `gitlode.dag.traversal` span の下で `walkDagNodeIdsPhaseCertifiedDifference()` を実行します。内部の閉包フェーズは同じ操作に加算されます。[共通の処理量の metric](telemetry-instrumentation.md#dag-traversal) は次のように適用します。
 
-- `yielded_nodes` — 差集合演算が最終的に返したノードのみです。
-- `traversal_steps` — デキューした包含側フロンティア項目、閉包の根を分類する手順、デキューした分岐閉包フロンティア項目です。除外側コーディネーターの項目はフェーズのトリガーであり、それが開始する閉包の根の分類とは別の手順としては数えません。
-- `stale_steps` — 包含側の状態が削除された項目、展開済みの包含側ノード、同じ分岐ですでに走査した閉包ノードなど、デキュー後に古いか重複しているため破棄した処理項目です。証明済みノードへの到達は意味のある状態遷移であり、古い項目としては扱いません。
-- `successor_expansions`、`main_expansions`、`exclude_expansions` — 基盤の `DagTopologyPort.getSuccessors()` の呼び出しです。閉包の根を分類する際は実際にトポロジーを読み取り、`successor_expansions` と `exclude_expansions` をそれぞれ 1 回増やし、分岐した閉包のフロンティアを展開するたびに同じように計上します。証明済みノードへの到達の分類で使う包含側の局所的な先行ノードや後続ノードの走査は、局所的なグラフ操作であり、意図的にトポロジーの展開には数えません。
+- 返却ノードには最終的な差集合の結果だけを数えます。
+- キューから取り出した包含項目、閉包ルートの分類、キューから取り出した分岐閉包の項目を処理済みステップに数えます。除外コーディネーターの項目はフェーズを開始します。そのステップはルートの分類ですでに計上しています。
+- 破棄した古い処理や重複処理を古いステップに数えます。証明済みのヒットは、新たにトポロジーを読み取る必要がなくてもアルゴリズムを進めます。
+- `DagTopologyPort.getSuccessors()` の呼び出しを役割ごとに数えます。証明済みヒットの分類時に行う局所的なグラフ操作では、このような展開は不要です。
 
-プロトタイプは同じ `dag.traversal` span に戦略固有のカウンターも記録します。
-
-- 閉包の結果 — `closure_phases`、`closed_boundary_phases`、`exhausted_phases`、`certified_nodes`、`terminal_nodes`。
-- 証明済みノードへの到達の分類 — `certified_hits`、`classification_runs`、`classification_newer_nodes`、`classification_older_nodes`、`classification_excluded_nodes`。
-- 結果を返した経路の内訳 — `certification_yielded_nodes` と `drain_yielded_nodes`。
-
-完了した phase-certified の差集合演算では、`yielded_nodes` は `certification_yielded_nodes` と `drain_yielded_nodes` の合計です。ただし、記録器の通常の動作として、一度も増加しなかったカウンターは省略されます。
+プロファイルには内部フェーズの回数、証明の分類、返却元の内訳を含めません。スケジューリングとトポロジーへのアクセスの調査には[合成フィクスチャ](#phase-certified-synthetic-graph-work-efficiency-validation)を使ってください。
 
 phase-certified の差集合の終了条件は包含側の結果の確定であり、メインキューが空か、終端ノードが見つかったか、キュー内の役割別件数、タイムスタンプ、フロンティアポリシー固有の条件には依存しません。`PhaseCertifiedDifferenceState` は、包含側グラフが空かどうかを調べ、包含側の判定がすべて完了したかどうかを公開します。そのグラフが含むのは、結果として返すか除外するかがまだ最終確定していない包含側ノードだけです。包含側の開始ノードは走査前に登録し、包含側の各後続ノードは主フロンティア項目をエンキューする前に登録し、証明済みノードへの到達を分類した際には除外が証明されたノードを取り除き、結果として返したノードを取り除くのは展開時に限るのでその後続ノードは登録済みとなり、すでに取り除いたグラフノードに対応する処理待ちの主フロンティア項目は古い項目となります。したがって、包含側グラフが空なら、包含側の結果の判定がすべて確定しており、残りの主フロンティアや除外側フロンティアの項目は `reachable(includeStart) - reachable(excludeStart)` を変えられません。未探索の除外経路が展開済みの包含側ノードと交差する可能性があるため、一時的に主処理がなくなったり包含側の終端に達したりしただけでは十分ではありません。
 
-包含側の結果が確定すると、ファサードは処理待ちの古い主フロンティア項目や除外側項目をデキューせず、外側の差集合ループを停止します。除外側の閉包によって包含側グラフの判定が完了した場合は、次の閉じた境界の除外項目のスケジュールも抑制します。操作はループの後で `dag.traversal` span に `termination_reason` を設定し、到達可能集合だけを求める走査や、フロンティアの枯渇と包含側の判定完了が同時に起きる場合も含めて、差集合フロンティアが自然に空になった場合は `frontier-exhausted`、それ以外は `include-resolved` とします。後者は包含側の確定時に未処理のスケジューリング項目がフロンティアに残ったことを表します。既存のグラフ処理カウンターは、引き続き実際に処理した項目とトポロジーの読み取りだけを数え、キュー内の項目数は回避したトポロジーの展開回数とは等しくないため、放棄したフロンティア項目数は記録しません。
+包含結果が確定すると、ファサードは保留中の古い主項目や除外項目をキューから取り出さずに外側の差集合ループを停止します。除外閉包によって包含グラフが解決した場合、ファサードは次の閉じた境界の除外項目のスケジューリングも抑制します。`gitlode.dag.termination.reason` 属性はループの終了理由を表します。フロンティアが空の場合は、包含グラフも空になった場合でも `frontier-exhausted` になります。それ以外では `include-resolved` が結果確定時に保留中の処理が残っていたことを示します。最後の結果を返す前にループが終了することがあります。ストリームの完了は別途確認してください。キューの項目数だけでは何回の展開を省けたかは判断できません。
 
-`resolveDagCertifiedClosurePhase()` は単独の操作としても使えます。直接呼び出した場合は、フェーズの終了後に `result=closed-boundary` または `result=exhausted` の `dag.certified_closure` span を 1 つ記録します。単独の閉包 span は閉包の根の分類、分岐した枝のフロンティアの手順、除外側の後続ノードの展開、`certified_nodes`、探索し尽くしたフェーズの `terminal_nodes` を記録します。差集合の走査は、内部フェーズで span を二重に作らないよう、共有の閉包コアを直接呼び出します。
+Git バインディングが `resolveDagCertifiedClosurePhase()` を単独で呼び出すと、成功時に `gitlode.dag.certified_closure` span が `gitlode.dag.certified_closure.result`（`closed-boundary` または `exhausted`）を記録します。処理量の metric にはルートの分類、分岐のステップ、除外側の展開が含まれます。差集合走査は閉包コアを直接呼び出し、入れ子の閉包 span は作りません。
 
 ### Phase-certified path scheduling hints
 
@@ -272,13 +269,13 @@ Git のタイムスタンプによるスケジューリングのテストでは�
 
 この検証スイートでは、親が 2 個のフィクスチャのコミットを、互いに到達できない親を持つマージに限定します。このフィクスチャ設計の制約は、親の一方がもう一方の祖先となるマージ形状にグラフ処理の比較が左右されないようにするためのもので、すべての Git マージに対する本番環境での一般的な契約ではありません。
 
-テストは両方のポリシーで同じ `reachable(includeStart) - reachable(excludeStart)` 演算を使い、到達可能集合の差を独立して求めるオラクルで結果集合の要素を検証し、重複して返していないかも確認します。`traversal_steps`、`successor_expansions`、`main_expansions`、`exclude_expansions`、`stale_steps`、閉包フェーズ数、分類数、結果を返した経路別の件数などのテレメトリーのカウンターにより、経過時間に頼らずグラフ処理を比較できます。`yielded_nodes` は、単独で効率を証明するものではなく、出力規模のカウンターとして扱います。ポリシーごとの実行では、`successor_expansions` が観測したトポロジーの読み取り履歴の長さと一致すること、および `main_expansions + exclude_expansions` が `successor_expansions` に等しいことも確認します。これらは集計上の不変条件であり、特定の戦略が常に実行するべき処理量を固定した期待値ではありません。
+テストでは両ポリシーに同じ `reachable(includeStart) - reachable(excludeStart)` 演算を使い、到達可能集合の差を独立に求めるオラクルと照合して所属と重複返却の有無を確認します。[フィクスチャの observer](../../../git-adapters/test/git-impl/commit-traversal/timestamp-frontier-policy-efficiency.test.ts) は `traversal_steps` や `successor_expansions` などのテスト内のカウンターを使います。展開回数がトポロジー読み取りトレースの長さと等しく、`main_expansions + exclude_expansions` が `successor_expansions` と等しいことを確認します。こうした確認により、戦略ごとに処理量が変わることを許容しつつ集計の正しさを守ります。返却ノード数は出力の大きさを表します。[Git バインディングテスト](../../../git-adapters/test/git-impl/dag-telemetry-binding.test.ts)で実際のプロファイルの計測器名と属性を確認します。
 
-別個の絶対条件を検証する回帰フィクスチャは、ポリシー間の相対比較で確認できない 2 つの早期終了の契約を保護します。後続ノードが 1 個の閉包の根では境界ノードやその先のトポロジーを読み取らず、差集合走査では包含側の結果の確定後に処理待ちの項目をデキューしたり展開したりしてはいけません。これらのフィクスチャで検証する動作は処理を回避することなので、トポロジーの正確な読み取り履歴と `termination_reason` をアサートするのが適切です。正しさだけを検証するトポロジーのフィクスチャでは、引き続き結果集合の要素を検証するため、正当なスケジューリングやグラフ処理の改善で、無関係な期待値を変える必要はありません。
+別の絶対基準の回帰フィクスチャで、ポリシーの相対比較では確認できない早期終了の契約を 2 つ守るため、後続ノードが 1 つの閉包ルートは境界やその先のトポロジーを読み取ってはならず、差集合走査は包含結果の確定後に保留中の処理をキューから取り出したり展開したりしてはいけません。[phase-certified テスト](../../../internal-foundation/test/dag/phase-certified.test.ts)では、その処理の回避自体がテスト対象の場合にトポロジーの正確なトレースと終了理由を確認します。正しさだけを検証するトポロジーフィクスチャは引き続き所属に集中し、スケジューリングやグラフ処理の正当な改善で無関係な期待値の変更が必要にならないようにします。
 
 タイムスタンプ優先が有利になるフィクスチャは、包含側の先端、除外境界、メインラインの経路、トピック側の経路、独立した親 2 個を持つ通常のマージ、共有する古い履歴、単調非増加の親のタイムスタンプを持つ、通常の Git に近い履歴をモデル化します。子に由来するタイムスタンプの優先順位では、FIFO が選ぶ古い根側の経路より先に、有用な共有の合流経路に達し、`traversal_steps`、`successor_expansions`、`exclude_expansions` はいずれも減少します。同じタイムスタンプでの対照例は、同じトポロジーですべてのタイムスタンプを等しくし、ヒント付きの同時刻同士とヒントなし同士では比較関数が `0` を返すため、優先度付きキューは差集合と閉包の両方のフロンティアでエンキュー順を維持し、FIFO のテレメトリーとトポロジーへのアクセス順に完全に一致します。非単調なフィクスチャも、独立したマージの親を使う Git に近い形ですが、トピックの先端からその基点への辺 1 本に意図的に異常なタイムスタンプを付けます。この異常により、優先順位に従うと有用でない根側の経路を先にたどって同じグラフ処理のカウンターがいずれも増加するため、タイムスタンプ優先が正しさや性能を保証するものではなく、ヒューリスティックであると分かります。
 
-条件を制御したこれら 3 つのポリシーのフィクスチャは、現在すべて `termination_reason=include-resolved` で終了し、スケジューリングされた処理が残っている間に包含側の結果が確定します。この観測は、これらのフィクスチャで意図する結果の確定に基づく動作を保護するもので、すべての phase-certified 走査が同じ理由で終了することを求めるものではありません。
+制御された 3 つのポリシーフィクスチャはすべて、終了フックを通じて `include-resolved` を報告します。スケジューリング対象の処理が残るうちに包含結果が確定します。ほかのグラフではフロンティアを使い切ることがあります。
 
 これらのテストは、実際のリポジトリでタイムスタンプ優先が有益であることを証明せず、処理時間も比較しません。内部の戦略選択機構を使えば、条件を制御した実験で本番のコミット走査をプロトタイプに振り分けられますが、合成フィクスチャのスイートはその運用上の使い方を検証しません。本番のデフォルトに採用する判断と検証は、引き続き別途行います。
 
@@ -292,4 +289,4 @@ Git のタイムスタンプによるスケジューリングのテストでは�
 
 選択には内部環境変数 `GITLODE_EXPERIMENTAL_COMMIT_TRAVERSAL` を使います。CLI オプション、通常の設定フィールド、ワーカーの入力フィールド、パッケージの公開 API には含まれません。デフォルトを選ぶのは `undefined` の場合のみで、`runtime.gitAdapter: "isomorphic-git"` では、空文字列、空白、大文字と小文字が異なる表記、未知の値はエラーになります。`runtime.gitAdapter: "git-cli"` のコミット走査は内部 DAG 戦略を使わないため、この変数は無視され、元の動作に戻すには変数を未設定にするだけです。
 
-プロファイリングでは、アダプタードメインと汎用 DAG の判断を分けます。`git.walk_commits.strategy` は上記の Git のモード名全体を記録し、内側の `dag.traversal.strategy` は引き続き `certifiedLazy` または `phaseCertified` です。`yielded_nodes`、`traversal_steps`、`successor_expansions`、閉包や分類のカウンター、アダプターの読み取りやキャッシュのカウンターといった既存の値は引き続き比較に使い、汎用 DAG のテレメトリーには Git 固有のポリシー名を追加しません。
+選択したモード全体は Git 走査の `gitlode.git.commit.walk.strategy` で確認します。内側の走査では `gitlode.dag.strategy` に `certified-lazy` または `phase-certified` を使います。実験的な両ポリシーは後者の値を共有します。実行間で[グラフ処理とアダプターの読み取り](#instrumentation-and-tests)を比較するときは Git のモードを記録してください。
