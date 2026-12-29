@@ -29,8 +29,9 @@ Update the corresponding operating or development guide when changing a maintain
 
 The following homes contain tracked working material with a limited purpose:
 
-- `handoff/`: [continuation notes](handoff/) for human/LLM and
-  session-to-session transfer. Link to canonical docs instead of restating their contracts.
+- `handoff/`: [continuation notes](handoff/) for human/LLM and session-to-session transfer,
+  including the [publishing maintenance backlog](handoff/maintenance-backlog.md).
+  Link to canonical docs instead of restating their contracts.
 - `proposals/`: [development environment feedback](proposals/development-environment.md)
   and future suggestions from this project to gitlode itself.
 

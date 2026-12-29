@@ -37,6 +37,32 @@ stays Japanese and links from its English body to other documents use `/en/`. A 
 alone stays on that Japanese page. VitePress adds the configured edition base, such as
 `/docs/next/`, to internal paths during rendering.
 
+## Links during translation transfer
+
+The [transfer command](../../src/publishing/translation-transfer.ts) writes translations that
+can be built again after a navigation change. The destination's navigation selects **which
+translations to copy**. Its entire pinned Git tree determines **which links can stay relative**.
+
+[Page preparation and transfer](../../src/publishing/markdown.ts) resolve relative paths from
+the English source directory in the same way. For both inline links and reference definitions,
+`prepareTransferLinks` then applies these rules.
+
+| Target of a relative link                                               | Link saved in the destination translation                                                                                  |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Regular file or directory in the destination tree                       | Keep the relative link. A later build uses the destination's selection to choose an internal route or a pinned GitHub URL. |
+| Absent at the destination but a regular file or directory at the origin | Use the origin's pinned GitHub `blob` or `tree` URL with the original query and fragment.                                  |
+| Absent from both trees or unsafe                                        | Fail the transfer before replacing the destination directory.                                                              |
+
+For example, `[Profile](profiling.md#example)` in a translation of `usage.md` remains relative
+when the destination has `profiling.md`, even if that file is absent from its sidebar. If only
+the origin has the file, pinning the link preserves a destination for readers.
+
+Fragment-only and supported external links pass through. If no link changes, the original
+Markdown body is retained. Rewriting a link reserializes the body, so surrounding formatting
+can change. The command validates the result against the destination tree before installation,
+including rejecting symlink targets. It preserves the [checked English hash](architecture.md#translation-state-and-page-behavior)
+for human review. See the [transfer procedure](../operations/translation-transfer.md).
+
 ## Slugification of a numbered heading
 
 A **slug** is the identifier derived from a heading. **Slugification** is the transformation

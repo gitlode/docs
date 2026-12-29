@@ -72,7 +72,14 @@ sequenceDiagram
     B->>B: Update preview.json
 ```
 
-`site:prepare` stops after generating one edition's inputs. A single-edition diagnostic build runs VitePress and validates its own output without cross-edition controls. It can become the local preview. Documentation publication requires a combined build. `cover:build` builds the homepage independently from its Markdown and the validated edition registry. The combined preview mounts its output at `/` and verifies the links to each edition. The `docs/` path belongs to the documentation project site.
+`site:prepare` stops after generating one edition's inputs. A single-edition diagnostic build
+runs VitePress and validates its own output without cross-edition controls. It can become the
+local preview. Documentation publication requires a combined build.
+
+`cover:build` builds the homepage independently from its Markdown and the validated edition
+registry. Its links to the editions are checked against the configured destinations. The
+combined preview mounts the homepage at `/` and the documentation project site at `/docs/`.
+Only then can the build check links between these sites and across editions against actual files.
 
 ### Verification and publication follow the build
 
@@ -105,6 +112,11 @@ The configuration hash covers the source settings and the ordered groups, includ
 labels. Content preparation uses this snapshot for both the pages and the sidebar. A navigation
 change made after staging takes effect on the next run. Each locale's landing page lists the
 documents in staging order.
+
+The snapshot covers the English files and configuration. [Content preparation](../../src/publishing/content.ts)
+reads Japanese translations from the working tree when it prepares each edition. Reusing a
+staging directory fixes the English inputs while still allowing a different translation to be read.
+
 [Source review](../../src/publishing/source-review.ts) compares this selection against regular
 files in the candidate tree using the same path policy. It reports unlisted candidates and
 missing or non-regular selections without changing the pin or the navigation.
@@ -136,7 +148,23 @@ in Git.
 | Translation and different hash             | Japanese body with a source-change notice.                                                                                    |
 | Missing or invalid translation frontmatter | Build error.                                                                                                                  |
 
-[Translation transfer](../../src/publishing/translation-transfer.ts) prepares a complete replacement in `.generated/`, then installs it as the destination edition's translation directory. A shared lock keeps concurrent transfers from reading or changing the same edition during replacement. If installation fails, it attempts to restore the previous directory. Every copy carries the original checked hash.
+Three hashes in a page's input record answer different questions.
+
+| Field                 | What it identifies                                                                                                                                        |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sha256`              | The exact bytes of the selected English Git blob, also recorded in the staging manifest.                                                                  |
+| `checkedSourceSha256` | The English bytes last reviewed for this translation, copied from its `sourceSha256` frontmatter. Absent on canonical and fallback pages.                 |
+| `contentSha256`       | The chosen Markdown text saved in the page snapshot, after removing translation frontmatter and before rewriting links or adding notices and attribution. |
+
+Only the first two hashes determine whether an available translation is current. A copy made by
+[translation transfer](../../src/publishing/translation-transfer.ts) retains its checked hash
+even when [links change during transfer](links.md#links-during-translation-transfer).
+This lets the destination compare the translation with its own English file.
+
+Transfer prepares a complete replacement in `.generated/` from the destination's selection.
+An empty replacement clears the destination. A shared lock serializes transfers. If installation
+fails, the command attempts to restore the previous directory and keeps the backup if restoration
+also fails. See the [recovery steps](../operations/translation-transfer.md#一括置換が中断した場合).
 
 Language switching targets the same document in the other locale. The
 [translation procedure in the operations guide](../operations/README.md) preserves
@@ -174,19 +202,41 @@ The initial diagram fits within the article width and 75% of the small viewport 
 The theme loads Pele's zoom controls on pages with diagrams and enables them for diagrams
 that shrink to fit. Readers can zoom, pan, and return to the full diagram within the same frame.
 
-The adapter adds trusted frontmatter, attribution, landing pages and VitePress configuration after content preparation. Rendering checks compare generated HTML with snapshots, including headings and code blocks. Combined-output checks validate local references and fragments under the deployment base and reject excluded output. External HTTP links are not fetched. See the [VitePress upgrade checks](../contributing/development.md#vitepress-upgrades) when changing the renderer or its configuration.
+The adapter adds trusted frontmatter, attribution, landing pages and VitePress configuration
+after content preparation.
+
+## What the static checks establish
+
+- [Rendering checks](../../src/ssg/vitepress/validate-rendering.ts) look for each expected sidebar
+  link. An H2 or H3 in the snapshot requires the theme's outline container. The check does not
+  compare individual heading texts, levels or outline entries. Each source code block must have
+  a rendered match after normalizing CRLF and trimming outer whitespace. The rendered table count
+  must be at least the number of source tables.
+- [Localization checks](../../src/ssg/vitepress/validate-localization.ts) inspect the document
+  language, same-page language switch, translation notices and English fallback markup.
+  [Version checks](../../src/ssg/vitepress/validate-version.ts) inspect the homepage actions and
+  the edition menu on each locale's landing page and documents in the combined site.
+- [Output validation](../../src/publishing/validate-output.ts) requires one H1 on the mounted
+  root and each expected page. It rejects excluded output and checks local references across
+  the artifact, including [fragment checks and translation warnings](links.md#translation-link-warnings).
+  External HTTP links are not fetched.
+
+See the [VitePress upgrade checks](../contributing/development.md#vitepress-upgrades) for
+browser checks and renderer-specific assumptions.
 
 ## Build artifacts and failure behavior
 
-All paths below are relative to `.generated/`. For a build failure, inspect the report closest to the failing step.
+All paths below are relative to `.generated/`. Inspect the files from the failing run.
+The preview pointer can still refer to an earlier successful build.
 
-| Artifact                                                          | What it establishes                                                                                                                                                                                  |
-| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `staging/run-*/manifest.json`                                     | Staging completed. Written last, it records source paths, blob IDs, file hashes, edition pins, configuration hash and docs revision/dirty state. A partial directory can survive an interrupted run. |
-| `previews/run-*/inputs.json` and `previews/run-*/site/snapshots/` | Identify the route, canonical source, chosen render input and translation status before VitePress runs.                                                                                              |
-| `previews/run-*/build.json`                                       | Rendering and localization checks finished for one edition. Other editions or combined validation may still fail.                                                                                    |
-| `previews/combined-*/build.json` and `previews/combined-*/dist/`  | The homepage and editions were assembled in a fresh preview directory and combined-output checks passed. The report stays outside the public artifacts.                                              |
-| `previews/cover-*/dist/`                                          | The homepage artifact contains the cover and its assets. The standalone build checks the edition link markup and the combined build checks the destinations.                                         |
-| `preview.json`                                                    | Points preview and subsequent checks to the selected successful build. A build that fails before selection leaves the earlier pointer in place.                                                      |
+| Artifact                                                           | Writer          | Use and completion boundary                                                                                                                                                                                                 |
+| ------------------------------------------------------------------ | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `staging/run-*/manifest.json`                                      | `stage`         | Written last. `prepareContent` reads the pins, groups, blob IDs and file hashes. The deployment candidate check also reads the docs revision and dirty state. An interrupted copy can leave a directory without a manifest. |
+| `previews/run-*/site/site.json`                                    | `prepareSite`   | The copied VitePress config reads the edition, base, versions, navigation and combined flag using the shared [PreviewSite](../../site/vitepress/site.ts) type.                                                              |
+| `previews/run-*/inputs.json` and `site/snapshots/` in the same run | `prepareSite`   | Inspect page routes, input hashes and translation status before rendering. Rendering checks read the chosen Markdown from each snapshot.                                                                                    |
+| `previews/run-*/build.json`                                        | `buildEdition`  | Rendering and localization passed for one edition. A standalone build includes output validation here. A combined build records it once in the combined report.                                                             |
+| `previews/combined-*/build.json` and `dist/` in the same run       | `buildSite`     | The assembled site passed static checks. Search verification and deployment selection use this report. Only `dist/docs/` goes to the documentation project site.                                                            |
+| `previews/cover-*/dist/`                                           | `buildCover`    | The standalone homepage workflow publishes this directory with its own assets.                                                                                                                                              |
+| `preview.json`                                                     | `selectPreview` | Selects a successful single-edition or combined build for preview and HTTP checks. Search verification and documentation deployment require a combined build.                                                               |
 
 A failure in the later HTTP or search checks blocks the workflow upload or deployment. It does not roll back the local preview pointer, which was already written by the build. For [recovery](../operations/README.md), use a publish run and source pins that passed hosted verification.
