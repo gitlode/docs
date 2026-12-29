@@ -80,6 +80,8 @@ test("expected pages require one H1 and a generated landing page", () => {
   assert.throws(() => validateOutput(root, base, ["missing/"]), /Missing expected page/);
   write("guide/index.html", "<h1>First</h1><h1>Duplicate</h1>");
   assert.throws(() => validateOutput(root, base, ["guide/"]), /exactly one H1/);
+  write("index.html", "<p>Missing heading on the root page</p>");
+  assert.throws(() => validateOutput(root, base, []), /exactly one H1 in index.html/);
 });
 
 test("encoded fragments resolve and executable URL schemes fail", () => {

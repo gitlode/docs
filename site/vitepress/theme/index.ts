@@ -12,6 +12,8 @@ export default {
     if (!inBrowser) return;
 
     const { lang } = useData();
+    // Navigation or unmount can replace the diagrams while Pele loads. A stale
+    // callback must neither attach controls nor release the next page's controls.
     let contentVersion = 0;
     const zooms: Zoom[] = [];
 

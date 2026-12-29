@@ -119,6 +119,7 @@ test("warnings never suppress control, asset, missing file or safety errors", ()
   for (const html of [
     `<header>${link}</header>`,
     `<main><nav>${link}</nav></main>`,
+    `<main><aside>${link}</aside></main>`,
     '<main><a class="header-anchor" href="#unknown">Permalink</a></main>',
     `<main><img src="${current}#unknown"></main>`,
   ]) {

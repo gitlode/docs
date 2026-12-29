@@ -1,8 +1,10 @@
 import { parse } from "parse5";
-import type { DefaultTreeAdapterMap } from "parse5";
 import { remark } from "remark";
 import remarkGfm from "remark-gfm";
 import { visit } from "unist-util-visit";
+
+import { attr, hasClass } from "./html.ts";
+import type { HtmlNode } from "./html.ts";
 
 export interface RenderingStatistics {
   sidebarLinks: number;
@@ -31,18 +33,16 @@ export function validateRendering(
   const renderedCode: string[] = [];
   let renderedTables = 0;
   let hasToc = false;
-  function textContent(node: DefaultTreeAdapterMap["node"]): string {
+  function textContent(node: HtmlNode): string {
     if ("value" in node) return node.value;
     return "childNodes" in node ? node.childNodes.map(textContent).join("") : "";
   }
-  function inspect(node: DefaultTreeAdapterMap["node"], inSidebar = false, inPre = false): void {
+  function inspect(node: HtmlNode, inSidebar = false, inPre = false): void {
     if ("tagName" in node) {
-      const attr = (name: string) => node.attrs.find((item) => item.name === name)?.value ?? "";
-      const classes = attr("class").split(/\s+/);
-      inSidebar ||= node.tagName === "aside" && classes.includes("VPSidebar");
+      inSidebar ||= node.tagName === "aside" && hasClass(node, "VPSidebar");
       inPre ||= node.tagName === "pre";
-      if (inSidebar && node.tagName === "a") sidebarLinks.add(attr("href"));
-      if (node.tagName === "nav" && classes.includes("VPDocAsideOutline")) hasToc = true;
+      if (inSidebar && node.tagName === "a") sidebarLinks.add(attr(node, "href") ?? "");
+      if (node.tagName === "nav" && hasClass(node, "VPDocAsideOutline")) hasToc = true;
       if (node.tagName === "table") renderedTables++;
       if (inPre && node.tagName === "code") renderedCode.push(textContent(node));
     }
@@ -52,6 +52,8 @@ export function validateRendering(
   for (const link of expectedSidebarLinks) {
     if (!sidebarLinks.has(link)) throw new Error(`VitePress: missing sidebar link ${link}`);
   }
+  // H2 and H3 determine whether the theme should render the outline container.
+  // Individual anchor destinations are checked separately by validateOutput.
   if (tocHeadings > 0 && !hasToc) throw new Error(`VitePress: missing per-page TOC navigation`);
   const normalized = (text: string) => text.replaceAll("\r\n", "\n").trim();
   const unmatched = renderedCode.map(normalized);

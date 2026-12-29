@@ -8,6 +8,7 @@ import type { DefaultTreeAdapterMap } from "parse5";
 import { tokenizeSearchText } from "vitepress/dist/client/shared.js";
 
 import { withPreviews } from "../../publishing/preview-server.ts";
+import type { OutputEdition } from "../../publishing/validate-output.ts";
 
 interface Match {
   url: string;
@@ -17,15 +18,10 @@ const root = resolve(import.meta.dirname, "../../..");
 const { output } = JSON.parse(readFileSync(join(root, ".generated/preview.json"), "utf8")) as {
   output: string;
 };
-interface SearchEdition {
-  edition: string;
-  base: string;
-  pages: { route: string; status: string }[];
-}
 const build = JSON.parse(readFileSync(join(output, "build.json"), "utf8")) as {
   edition: string;
   base: string;
-  editions: SearchEdition[];
+  editions: OutputEdition[];
 };
 if (build.edition !== "all" || build.base !== "/")
   throw new Error("Run npm run site:build before verifying search.");
@@ -76,7 +72,7 @@ function validateTarget(url: string, prefix: string) {
 }
 
 function record(
-  { edition, base, pages }: SearchEdition,
+  { edition, base, pages }: OutputEdition,
   locale: string,
   query: string,
   matches: Match[],

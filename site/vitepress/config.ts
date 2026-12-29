@@ -45,6 +45,8 @@ export default defineConfig({
       const render = md.renderer.render.bind(md.renderer);
       md.renderer.render = (tokens, options, env) => {
         const html = render(tokens, options, env);
+        // markdown-it also calls this renderer for inline snippets with the page's
+        // frontmatter. Only the full document should get a notice and language wrapper.
         if (
           env.frontmatter?.translationFallback !== true ||
           (tokens.length === 1 && tokens[0].type === "inline")

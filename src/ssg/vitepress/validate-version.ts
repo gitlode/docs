@@ -1,14 +1,13 @@
 import { parse } from "parse5";
-import type { DefaultTreeAdapterMap } from "parse5";
+
+import { attr, hasClass, pageText } from "./html.ts";
+import type { HtmlElement, HtmlNode } from "./html.ts";
 
 export interface VersionNavigationStatistics {
   edition: string;
   locale: "en" | "ja";
   targets: string[];
 }
-
-type HtmlNode = DefaultTreeAdapterMap["node"];
-type HtmlElement = DefaultTreeAdapterMap["element"];
 
 function elements(node: HtmlNode, matches: (element: HtmlElement) => boolean): HtmlElement[] {
   return [
@@ -17,22 +16,11 @@ function elements(node: HtmlNode, matches: (element: HtmlElement) => boolean): H
   ];
 }
 
-function attr(element: HtmlElement, name: string): string | undefined {
-  return element.attrs.find((attribute) => attribute.name === name)?.value;
-}
-
-function text(node: HtmlNode): string {
-  if ("value" in node) return node.value;
-  if ("tagName" in node && ["script", "style", "template"].includes(node.tagName)) return "";
-  return "childNodes" in node ? node.childNodes.map(text).join("") : "";
-}
-
 /** Check that each homepage action opens the edition in the same tab as a separate page load. */
 export function validateCoverNavigation(html: string, actions: { text: string; link: string }[]) {
   const buttons = elements(
     parse(html),
-    (element) =>
-      element.tagName === "a" && attr(element, "class")?.split(/\s+/).includes("VPButton") === true,
+    (element) => element.tagName === "a" && hasClass(element, "VPButton"),
   );
   if (
     buttons.length !== actions.length ||
@@ -40,7 +28,7 @@ export function validateCoverNavigation(html: string, actions: { text: string; l
       (button, index) =>
         attr(button, "href") === actions[index].link &&
         attr(button, "target") === "_self" &&
-        text(button).trim() === actions[index].text,
+        pageText(button).trim() === actions[index].text,
     )
   )
     throw new Error("VitePress: invalid homepage edition navigation");
@@ -61,15 +49,10 @@ export function validateVersionNavigation(
     ({ path, label }) => [`/docs/${path}/${locale}/`, label] as const,
   );
   const menus = elements(parse(html), (element) => element.tagName === "header")
-    .flatMap((header) =>
-      elements(
-        header,
-        (element) => attr(element, "class")?.split(/\s+/).includes("VPNavBarMenuGroup") === true,
-      ),
-    )
+    .flatMap((header) => elements(header, (element) => hasClass(element, "VPNavBarMenuGroup")))
     .filter((group) =>
       elements(group, (element) => element.tagName === "button").some(
-        (button) => text(button).trim() === current.label,
+        (button) => pageText(button).trim() === current.label,
       ),
     );
   const links = menus.flatMap((menu) => elements(menu, (element) => element.tagName === "a"));
@@ -84,7 +67,7 @@ export function validateVersionNavigation(
         !href.startsWith("//") &&
         URL.parse(href, pageUrl)?.href === pageUrl.origin + path &&
         attr(link, "target") === "_self" &&
-        text(link).trim() === label
+        pageText(link).trim() === label
       );
     })
   )
