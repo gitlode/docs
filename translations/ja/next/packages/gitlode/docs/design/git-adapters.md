@@ -78,6 +78,7 @@ git --version
 | リモート URL の取得              | `git -C <repo> config --get remote.origin.url`                           |
 | コミット範囲の走査               | `git -C <repo> rev-list --topo-order <start> --not <exclude>`            |
 | コミットメタデータの一括読み取り | `rev-list` の標準出力をストリームで渡す `git -C <repo> cat-file --batch` |
+| マージベースの取得               | `git -C <repo> merge-base <oid...>`                                      |
 | ファイルの blob の変更の検出     | `git -C <repo> diff-tree --raw --no-abbrev -r -z --no-renames ...`       |
 | ファイルの blob の内容の読み取り | リポジトリ単位で常駐する `git -C <repo> cat-file --batch`                |
 
