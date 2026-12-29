@@ -1,5 +1,5 @@
 ---
-sourceSha256: "3c2dd5887e3a80370b9967e9d885882ac887b8f10b852d788df6b490669529eb"
+sourceSha256: "83f463f56efd27cc0466abdb31ee48b790a8c85a4e84c36bbef4e5dfcb181be2"
 ---
 
 # Configuration File Design
@@ -63,7 +63,7 @@ sourceSha256: "3c2dd5887e3a80370b9967e9d885882ac887b8f10b852d788df6b490669529eb"
 
 - `refs` は任意の空でない文字列配列です。
 - `range` は任意のオブジェクトで、`sinceRef` または `sinceDate` のちょうど一方のキーを含みます。
-- `sinceDate` は `--since-date` と同じ ISO 8601 の検証ルールを使います。
+- `sinceDate` は [`--since-date` と同じ ISO 8601 の検証ルール](cli.md#range-filter-snapshot-mode-only)を使います。
 - `range` はスナップショット専用です（設定ファイルではインクリメンタルモードを指定できません）。
 
 ### output
@@ -156,7 +156,7 @@ sourceSha256: "3c2dd5887e3a80370b9967e9d885882ac887b8f10b852d788df6b490669529eb"
 
 設定ローダーは、設定側が所有する結果として、検証済みの `ProjectConfigurationV1`、または `not-found`、`read-failed`、`invalid-json`、`invalid-schema` のいずれかを含む診断結果を返します。CLI の終了型は返しません。CLI は呼び出し境界で設定の診断結果を既存のユーザーエラーの結果に変換します。
 
-共有するバイトサイズ表記の文法と、ローテーションサイズの下限 1 MiB、上限 64 GiB は、バージョン付きの設定スキーマの一部であるため、設定ドメインが所有します。CLI オプションの検証はこれらのエクスポートを再利用するため、設定ファイルと CLI の値にずれが生じません。
+共有する日時とバイトサイズの表記の文法と、ローテーションサイズの下限 1 MiB、上限 64 GiB は、バージョン付きの設定スキーマの一部であるため、設定ドメインが所有します。CLI オプションの検証はこれらのエクスポートを再利用するため、設定ファイルと CLI の値にずれが生じません。
 
 ## Out of Scope (v1)
 
