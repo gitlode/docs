@@ -14,11 +14,25 @@
 ## 版全体を調べる
 
 1. [全版をビルド](preview.md#全版をビルドする)します。変更後に `npm run check:site` が成功していれば、その結果を使えます。
-2. `Built complete site preview` に表示された `dist` の**親ディレクトリ**で `build.json` を開きます。
-3. `editions` の中で `edition` が対象の版 ID の項目を探します。`pages` のうち `locale` が `ja` のページについて、`status` と `sourcePath`（原文パス）を確認します。対象を絞るには、エディターで `"status": "missing"` や `"status": "source-changed"` を検索します。
-4. ページを開くには、その版の `base` にページの `route` を続けます。例えば `/docs/next/` と `ja/usage/` なら、[プレビュー](preview.md#ブラウザで確認する)の `/docs/next/ja/usage/` です。
+2. ターミナルの **Japanese translation summary** で、版ごとに日本語ページの総数と各状態の件数を確認します。PR の検証やドキュメントの公開時は GitHub Actions の実行結果（Summary）でも確認できます。
+3. **Link warnings** は参照先の見出しが見つからないリンクの件数です。1 件以上あれば、[リンクの警告を確認](#リンクの警告を確認する)します。
+
+ページごとの一覧は、`Built complete site preview` に表示された `dist` の**親ディレクトリ**にある `build.json` で確認できます。
+`editions` から対象の版を選び、`pages` のうち `locale` が `ja` のページで `status` と `sourcePath`（原文パス）を確認します。
+ページを開くには、その版の `base` にページの `route` を続けます。例えば `/docs/next/` と `ja/usage/` なら、[プレビュー](preview.md#ブラウザで確認する)の `/docs/next/ja/usage/` です。
 
 対象の版 ID と原文パスがわかったら、[自分で訳文を編集](translations.md)するか、[AI に翻訳を依頼](translation-request.md)します。
 リリース時に対応を見送る場合は、未翻訳や原文変更の影響を更新の PR に残します。
+
+## リンクの警告を確認する
+
+日本語訳の本文から同じ版の日本語ページへのリンクで、参照元か参照先が `source-changed` の場合、見出しが見つからなくてもビルドは続きます。
+**読者には元のリンクが表示され、目的の節には移動できません。** 英語本文のリンク切れや参照先ファイルの欠落などは引き続き[ビルドエラー](verification.md#失敗したとき)です。
+
+1. `Warning [版ID] Missing fragment` の `#` 以降と、参照元（`From`）・参照先（`To`）のパスと翻訳状態を確認します。GitHub Actions の **Translation link warnings** では **English** から固定した原文を開けます。訳文がある場合は文書パスから開けます。
+2. 参照元のリンクと参照先の見出しを原文と照合します。例えば `profiling.md` から `build-test-release.md#empirical-comparisons` へのリンクなら、参照先の訳文に `## Empirical comparisons` があるか確認します。
+3. [訳文を修正](translations.md)し、再ビルドで該当の警告が消えたことと、プレビューで目的の節に移動できることを確認します。
+
+各警告は同じ `build.json` の `validation.translationLinkWarnings` にも記録されます。`from` と `to` の `sourceUrl` は原文、`translationPath` は訳文がある場合のファイルパスです。
 
 [運用ガイドの目次へ](README.md)

@@ -12,6 +12,7 @@ npm run site:build
 ```
 
 `Built complete site preview` と出力先が表示されるまで待ちます。
+成功していても `link warnings` があれば、[訳文のリンク](translation-status.md#リンクの警告を確認する)を確認します。
 失敗した場合、前回成功した画面が残ることがあります。[エラーを確認](verification.md#失敗したとき)してビルドし直します。
 
 ## ブラウザで確認する

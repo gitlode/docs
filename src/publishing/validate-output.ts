@@ -4,10 +4,29 @@ import { extname, join, posix, resolve } from "node:path";
 import { parse } from "parse5";
 import type { DefaultTreeAdapterMap } from "parse5";
 
+import type { prepareContent } from "./content.ts";
+
+type Page = ReturnType<typeof prepareContent>["pages"][number];
+type LinkEndpoint = Pick<Page, "sourcePath" | "status" | "sourceUrl" | "translationPath">;
+
+export interface OutputEdition {
+  edition: string;
+  base: string;
+  pages: readonly (LinkEndpoint & Pick<Page, "locale" | "route">)[];
+}
+
+export interface TranslationLinkWarning {
+  edition: string;
+  from: LinkEndpoint;
+  to: LinkEndpoint;
+  fragment: string;
+}
+
 interface Reference {
   tag: string;
   attribute: "href" | "src";
   value: string;
+  bodyLink: boolean;
 }
 
 interface HtmlInfo {
@@ -21,20 +40,30 @@ export interface OutputStatistics {
   htmlFiles: number;
   localLinks: number;
   expectedPages: number;
+  translationLinkWarnings: TranslationLinkWarning[];
 }
 
 function inspectHtml(content: string): HtmlInfo {
   const info: HtmlInfo = { ids: new Set(), h1Count: 0, references: [] };
-  function visit(node: DefaultTreeAdapterMap["node"]): void {
+  function visit(node: DefaultTreeAdapterMap["node"], inMain = false): void {
     if ("tagName" in node) {
+      if (node.tagName === "main") inMain = true;
+      if (node.tagName === "nav" || node.tagName === "aside") inMain = false;
       if (node.tagName === "h1") info.h1Count++;
       for (const { name, value } of node.attrs) {
         if (name === "id" || (node.tagName === "a" && name === "name")) info.ids.add(value);
-        if (name === "href" || name === "src")
-          info.references.push({ tag: node.tagName, attribute: name, value });
+        if (name === "href" || name === "src") {
+          // Authored Markdown links have no class. Generated controls and permalinks stay strict.
+          const bodyLink =
+            inMain &&
+            node.tagName === "a" &&
+            name === "href" &&
+            !node.attrs.some((attr) => attr.name === "class");
+          info.references.push({ tag: node.tagName, attribute: name, value, bodyLink });
+        }
       }
     }
-    if ("childNodes" in node) for (const child of node.childNodes) visit(child);
+    if ("childNodes" in node) for (const child of node.childNodes) visit(child, inMain);
   }
   visit(parse(content));
   return info;
@@ -45,8 +74,15 @@ export function validateOutput(
   siteRoot: string,
   base: string,
   expectedRoutes: string[],
-  requireRoot = true,
-  linkedSitePaths?: ReadonlySet<string>,
+  {
+    requireRoot = true,
+    linkedSitePaths,
+    editions = [],
+  }: {
+    requireRoot?: boolean;
+    linkedSitePaths?: ReadonlySet<string>;
+    editions?: readonly OutputEdition[];
+  } = {},
 ): OutputStatistics {
   if (!/^\/(?:[A-Za-z0-9_-]+\/)*$/.test(base)) throw new Error(`Invalid site base: ${base}`);
   const root = resolve(siteRoot);
@@ -87,6 +123,17 @@ export function validateOutput(
       throw new Error(`Expected exactly one H1 in ${file}, found ${info.h1Count}`);
   }
 
+  const japanese = new Map<string, { edition: string; page: LinkEndpoint }>();
+  for (const edition of editions) {
+    for (const { locale, route, sourcePath, status, sourceUrl, translationPath } of edition.pages) {
+      if (locale === "ja")
+        japanese.set(edition.base + route + "index.html", {
+          edition: edition.edition,
+          page: { sourcePath, status, sourceUrl, translationPath },
+        });
+    }
+  }
+  const translationLinkWarnings: TranslationLinkWarning[] = [];
   let localLinks = 0;
   for (const [file, info] of html) {
     const pagePath = file.endsWith("index.html") ? file.slice(0, -"index.html".length) : file;
@@ -137,10 +184,34 @@ export function validateOutput(
           targetInfo = inspectHtml(readFileSync(join(root, destination), "utf8"));
         }
         if (targetInfo && !targetInfo.ids.has(fragment)) {
+          const from = japanese.get(base + file);
+          const to = japanese.get(base + destination);
+          if (
+            reference.bodyLink &&
+            from &&
+            to &&
+            from.edition === to.edition &&
+            (from.page.status === "source-changed" ||
+              (from.page.status === "current" && to.page.status === "source-changed"))
+          ) {
+            translationLinkWarnings.push({
+              edition: from.edition,
+              from: from.page,
+              to: to.page,
+              fragment,
+            });
+            continue;
+          }
           throw new Error(`Missing fragment #${fragment} in ${destination}, linked from ${file}`);
         }
       }
     }
   }
-  return { bytes, htmlFiles: html.size, localLinks, expectedPages: routes.size };
+  return {
+    bytes,
+    htmlFiles: html.size,
+    localLinks,
+    expectedPages: routes.size,
+    translationLinkWarnings,
+  };
 }

@@ -80,7 +80,7 @@ function renderCover(siteRoot: string, sources: Sources) {
   if (readdirSync(dist).some((name) => /^docs(?:\.html)?$/i.test(name)))
     throw new Error("Homepage output overlaps the /docs/ project site.");
   validateCoverNavigation(readFileSync(join(dist, "index.html"), "utf8"), actions);
-  validateOutput(dist, "/", [], true, new Set(actions.map(({ link }) => link)));
+  validateOutput(dist, "/", [], { linkedSitePaths: new Set(actions.map(({ link }) => link)) });
   return dist;
 }
 
@@ -180,11 +180,12 @@ function buildEdition(edition: string, options: { staging?: string; combined?: b
   const milliseconds = Math.round(performance.now() - started);
   const validation = options.combined
     ? undefined
-    : validateOutput(join(report.root, "dist"), report.base, [
-        "en/",
-        "ja/",
-        ...report.pages.map((p) => p.route),
-      ]);
+    : validateOutput(
+        join(report.root, "dist"),
+        report.base,
+        ["en/", "ja/", ...report.pages.map((p) => p.route)],
+        { editions: [report] },
+      );
   const localization = report.pages.map((page) =>
     validateLocalization(
       readFileSync(join(report.root, "dist", page.route, "index.html"), "utf8"),
@@ -246,8 +247,11 @@ export function buildSite(edition = "all") {
   if (edition !== "all") {
     const result = buildEdition(edition);
     selectPreview(result.output);
-    console.log(`Built documentation: ${result.output}`);
-    return result.output;
+    return {
+      editions: [result.report],
+      warnings: result.report.validation?.translationLinkWarnings ?? [],
+      message: `Built documentation: ${result.output}`,
+    };
   }
   const sources = loadSources(root);
   const staging = stage(root, sources);
@@ -307,7 +311,8 @@ export function buildSite(edition = "all") {
   );
   write(docs, "404.html", renderDocsPage("Not found", '<a href="/docs/">Documentation</a>'));
   write(docs, ".nojekyll", "");
-  const validation = validateOutput(dist, "/", expected);
+  const reports = editions.map(({ output, report }) => ({ output, ...report }));
+  const validation = validateOutput(dist, "/", expected, { editions: reports });
   write(
     output,
     "build.json",
@@ -318,7 +323,7 @@ export function buildSite(edition = "all") {
         base: "/",
         entry: "",
         staging,
-        editions: editions.map(({ output, report }) => ({ output, ...report })),
+        editions: reports,
         validation,
         versionNavigation,
       },
@@ -327,8 +332,11 @@ export function buildSite(edition = "all") {
     ),
   );
   selectPreview(output);
-  console.log(`Built complete site preview: ${dist}`);
-  return output;
+  return {
+    editions: reports,
+    warnings: validation.translationLinkWarnings,
+    message: `Built complete site preview: ${dist}`,
+  };
 }
 
 function previewConfiguration(port = 4173) {

@@ -98,6 +98,22 @@ aliases to install after examining all headings on that page.
 The alias matches the rendered link. Pasting the raw GitHub fragment `#43-enforcement`
 into a published URL skips VitePress's link rendering step and matches neither ID.
 
+## Translation link warnings
+
+An unresolved fragment usually fails the build. [Output validation](../../src/publishing/validate-output.ts)
+reports a warning instead when all of the following hold.
+
+- The link comes from a Japanese translation. English fallback bodies remain subject to strict checks.
+- The destination exists and is a Japanese document in the same edition.
+- The referring page or the target page has status `source-changed`.
+
+The validator matches output paths to the edition base and page routes in the build reports.
+It recognizes authored links as classless `a[href]` elements inside `main`, outside `nav`
+and `aside`. This keeps generated heading permalinks and navigation under strict validation.
+Missing files and unsafe URLs still fail. The original link stays in the output, so a reader
+can open the page but cannot jump to that section. [Check both documents](../operations/translation-status.md#リンクの警告を確認する)
+to establish the cause. A source change alone cannot establish why a fragment is missing.
+
 ## Diagnose a broken link
 
 1. **Check the source.** For `Missing or unsafe target`, inspect the source path and target
@@ -127,14 +143,15 @@ Compare a section link copied from the rendered GitHub file with the pinned sour
 Reproduce the link and heading together using the installed VitePress version. Check the
 generated ID prefix, the `anchor` rule and the permalink markup before changing the alias rule.
 The [renderer tests](../../test/numbered-headings.test.ts) cover dotted numbers and collisions.
-The [Markdown tests](../../test/markdown.test.ts) and [output tests](../../test/output.test.ts)
-cover path selection and missing fragments.
+The [Markdown tests](../../test/markdown.test.ts), [output tests](../../test/output.test.ts)
+and [translation link tests](../../test/translation-links.test.ts) cover path selection,
+missing fragments and warning scope.
 
 ```sh
-node --experimental-strip-types --test test/markdown.test.ts test/numbered-headings.test.ts test/output.test.ts
+node --experimental-strip-types --test test/markdown.test.ts test/numbered-headings.test.ts test/output.test.ts test/translation-links.test.ts
 ```
 
 Correct a broken original in gitlode or a broken translation in its edition. For a renderer
-mismatch, add a regression case before adjusting the adapter. Keep unresolved fragments
-visible as build failures. [Build and verify](../operations/README.md#変更を検証する)
+mismatch, add a regression case before adjusting the adapter.
+[Build and verify](../operations/README.md#変更を検証する)
 both locales. Confirm links to both the original heading ID and the alias in a browser.
