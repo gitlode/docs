@@ -108,14 +108,10 @@ function writeEditionPages(
   for (const page of content.pages) {
     write(siteRoot, page.snapshot, page.source);
     const attribution = `\n\n---\n\n[Canonical English source](${page.sourceUrl}) · ${label} · commit \`${content.commit}\`\n`;
-    const notice =
-      page.status === "source-changed"
-        ? "> この翻訳が参照した英語原文は、この版の原文と異なります。内容の確認が必要です。\n\n"
-        : "";
     write(
       siteRoot,
       `content/${page.route}index.md`,
-      `---\ntranslationFallback: ${page.status === "missing"}\n---\n\n${notice}${page.markdown}${attribution}`,
+      `---\ntranslationStatus: ${page.status}\n---\n\n${page.markdown}${attribution}`,
     );
   }
   for (const locale of locales) {
@@ -160,6 +156,7 @@ export function prepareSite(edition?: string, options: EditionOptions = {}) {
     "mermaid.ts",
     "mermaid.css",
     "numbered-headings.ts",
+    "translation-notices.ts",
     "theme/index.ts",
   ])
     cpSync(join(root, "site/vitepress", file), join(siteRoot, ".vitepress", file));

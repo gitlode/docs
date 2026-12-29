@@ -7,6 +7,7 @@ import { brandHead, brandLogo } from "./brand.ts";
 import { renderMermaidFences } from "./mermaid.ts";
 import { addNumberedHeadingAliases } from "./numbered-headings.ts";
 import type { PreviewSite } from "./site.ts";
+import { renderTranslationNotices } from "./translation-notices.ts";
 
 const root = resolve(import.meta.dirname, "..");
 const site = JSON.parse(readFileSync(resolve(root, "site.json"), "utf8")) as PreviewSite;
@@ -42,25 +43,7 @@ export default defineConfig({
       md.disable("snippet");
       addNumberedHeadingAliases(md);
       renderMermaidFences(md);
-      const render = md.renderer.render.bind(md.renderer);
-      md.renderer.render = (tokens, options, env) => {
-        const html = render(tokens, options, env);
-        // markdown-it also calls this renderer for inline snippets with the page's
-        // frontmatter. Only the full document should get a notice and language wrapper.
-        if (
-          env.frontmatter?.translationFallback !== true ||
-          (tokens.length === 1 && tokens[0].type === "inline")
-        )
-          return html;
-        return (
-          '<div class="custom-block warning" role="note" aria-label="未翻訳のドキュメント" lang="ja">' +
-          '<p class="custom-block-title">未翻訳のドキュメント</p>' +
-          "<p>このコンテンツはまだ日本語訳がありません。以下に英語の原文を表示しています。</p>" +
-          '</div>\n<div lang="en">' +
-          html +
-          "</div>\n"
-        );
-      };
+      renderTranslationNotices(md);
     },
   },
   locales: Object.fromEntries(

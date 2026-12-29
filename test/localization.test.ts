@@ -1,19 +1,60 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { createMarkdownRenderer } from "vitepress";
+
+import {
+  renderTranslationNotices,
+  translationNotices,
+} from "../site/vitepress/translation-notices.ts";
 import { validateLocalization } from "../src/ssg/vitepress/validate-localization.ts";
 
-const notice = "このコンテンツはまだ日本語訳がありません。";
-const changedNotice =
-  "この翻訳が参照した英語原文は、この版の原文と異なります。内容の確認が必要です。";
+const markdown = await createMarkdownRenderer(import.meta.dirname, {
+  html: false,
+  attrs: false,
+  config: renderTranslationNotices,
+});
 const base = "/docs/next/";
 const target = `${base}en/profiling/`;
 const control = `<div class="VPNavBarTranslations"><a href="${target}">English</a></div>`;
-const tag = "div";
 const page = (body: string, switcher = control, lang = "ja") =>
-  `<html lang="${lang}"><body>${switcher}${body}</body></html>`;
-const fallback = `<p>${notice}</p><${tag} lang="en"><h1>Profiling</h1></${tag}>`;
+  `<html lang="${lang}"><body>${switcher}<main>${body}</main></body></html>`;
+const notice = `<div data-translation-notice="missing" class="warning custom-block" role="note" lang="ja" aria-label="Title">
+  <p class="custom-block-title">Title</p><p>Message</p></div>`;
+const english = '<div lang="en"><h1>Profiling</h1></div>';
+const fallback = notice + english;
 const validate = (html: string) => validateLocalization(html, "ja", "profiling/", base, "missing");
+
+test("VitePress renders the corresponding Japanese notice before the document only once", async () => {
+  for (const status of ["missing", "source-changed"] as const) {
+    const { title, message } = translationNotices[status];
+    const html = await markdown.renderAsync(
+      `---\ntranslationStatus: ${status}\n---\n\n# Profiling`,
+    );
+    const result = validateLocalization(page(html), "ja", "profiling/", base, status);
+    assert.equal(result.fallbackNotice, status === "missing");
+    assert.equal(result.contentLanguage, status === "missing" ? "en" : "ja");
+    const heading = html.indexOf("<h1");
+    assert.ok(heading > 0);
+    const beforeHeading = html.slice(0, heading);
+    assert.ok(beforeHeading.includes(markdown.utils.escapeHtml(title)));
+    assert.ok(beforeHeading.includes(markdown.utils.escapeHtml(message)));
+    assert.equal(
+      markdown.renderInline("Profiling", { frontmatter: { translationStatus: status } }),
+      "Profiling",
+    );
+  }
+});
+
+test("VitePress leaves canonical pages, current translations and landing pages unchanged", async () => {
+  for (const frontmatter of ["translationStatus: canonical", "translationStatus: current", ""]) {
+    const html = await markdown.renderAsync(
+      (frontmatter && `---\n${frontmatter}\n---\n\n`) + "# Guide",
+    );
+    assert.match(html, /^<h1 /);
+    assert.doesNotMatch(html, /data-translation-notice|<div lang="en">/);
+  }
+});
 
 test(`VitePress: validates Japanese fallback language and counterpart route`, () => {
   assert.deepEqual(validate(page(fallback)), {
@@ -37,24 +78,33 @@ test(`VitePress: rejects wrong document language and locale-home switching`, () 
   );
 });
 
-test(`VitePress: requires visible notice and language on fallback content`, () => {
+test("VitePress requires a labeled warning with a title and message", () => {
+  for (const invalid of [
+    notice.replace("warning ", ""),
+    notice.replace(" custom-block", ""),
+    notice.replace('role="note"', ""),
+    notice.replace('lang="ja"', 'lang="en"'),
+    notice.replace('aria-label="Title"', 'aria-label="Other"'),
+    notice.replace("custom-block-title", ""),
+    notice.replaceAll("Title", ""),
+    notice.replace("Message", " "),
+    notice.replace("Message", "<script>Message</script>"),
+  ])
+    assert.throws(() => validate(page(invalid + english)), /invalid translation notice markup/);
+});
+
+test("VitePress marks only the fallback body as English", () => {
+  for (const body of [
+    english.replace('lang="en"', 'lang="ja"'),
+    '<div lang="en"><h2>Section</h2></div><h1>Profiling</h1>',
+  ])
+    assert.throws(() => validate(page(notice + body)), /expected English body/);
   assert.throws(
-    () => validate(page(fallback.replace(notice, ""))),
-    /missing Japanese fallback notice/,
-  );
-  assert.throws(
-    () => validate(page(fallback.replace(`<p>${notice}</p>`, `<script>${notice}</script>`))),
-    /missing Japanese fallback notice/,
-  );
-  assert.throws(
-    () => validate(page(fallback.replace('lang="en"', 'lang="ja"'))),
-    /missing English fallback body/,
-  );
-  assert.throws(
-    () => validate(page(`<p>${notice}</p><${tag} lang="en"></${tag}><h1>Profiling</h1>`)),
-    /missing English fallback body/,
+    () => validateLocalization(page(english), "ja", "profiling/", base, "current"),
+    /expected Japanese body/,
   );
 });
+
 test("language controls reject wrong-edition and obsolete candidate routes", () => {
   for (const wrong of [
     "/docs/stable/en/profiling/",
@@ -68,48 +118,41 @@ test("language controls reject wrong-edition and obsolete candidate routes", () 
   }
 });
 
-test(`VitePress: distinguishes current and source-changed translations from missing ones`, () => {
-  for (const status of ["current", "source-changed"] as const) {
-    const translated = page(
-      "<h1>プロファイリング</h1>" +
-        (status === "source-changed" ? `<blockquote><p>${changedNotice}</p></blockquote>` : ""),
-    );
-    assert.equal(
-      validateLocalization(translated, "ja", "profiling/", base, status).fallbackNotice,
-      false,
-    );
+test("VitePress rejects duplicate, incorrect and unexpected translation notices", () => {
+  assert.throws(() => validate(page(notice + fallback)), /duplicate translation notice/);
+  assert.throws(
+    () => validate(page(fallback.replace("missing", "source-changed"))),
+    /unexpected translation notice/,
+  );
+  for (const status of ["current", "source-changed"] as const)
     assert.throws(
       () => validateLocalization(page(fallback), "ja", "profiling/", base, status),
-      /unexpected missing-translation notice/,
+      /unexpected translation notice/,
     );
-  }
-});
-
-test(`VitePress: requires the source-changed warning only for changed translations`, () => {
-  for (const body of [
-    "<h1>プロファイリング</h1>",
-    `<h1>プロファイリング</h1><script>${changedNotice}</script>`,
-  ]) {
-    assert.throws(
-      () => validateLocalization(page(body), "ja", "profiling/", base, "source-changed"),
-      /missing Japanese source-changed warning/,
-    );
-  }
   assert.throws(
     () =>
       validateLocalization(
-        page(`<h1>プロファイリング</h1><p>${changedNotice}</p>`),
-        "ja",
+        page(fallback, control.replace("/en/", "/ja/"), "en"),
+        "en",
         "profiling/",
         base,
-        "current",
+        "canonical",
       ),
-    /unexpected source-changed warning/,
+    /unexpected translation notice/,
   );
-  assert.throws(
-    () => validate(page(`${fallback}<p>${changedNotice}</p>`)),
-    /unexpected source-changed warning/,
-  );
+});
+
+test("VitePress ignores notice text in ordinary content and embedded page data", () => {
+  for (const status of ["missing", "source-changed"] as const) {
+    const { message } = translationNotices[status];
+    const sample = `<p>${message}</p><pre><code>${message}</code></pre><script>${notice}</script>`;
+    const body = status === "missing" ? english : "<h1>Profiling</h1>";
+    assert.throws(
+      () => validateLocalization(page(body + sample), "ja", "profiling/", base, status),
+      /missing translation notice/,
+    );
+    validateLocalization(page("<h1>Profiling</h1>" + sample), "ja", "profiling/", base, "current");
+  }
 });
 
 test(`VitePress: validates English-to-Japanese switching including locale landing pages`, () => {
